@@ -1,66 +1,86 @@
 import { NextRequest } from "next/server";
-import { execFile } from "child_process";
+import { exec } from "child_process";
 import { promisify } from "util";
 
-const execFileAsync = promisify(execFile);
+const execAsync = promisify(exec);
 
 interface ParsedAgentRef {
   name: string;
   version?: string;
 }
 
-  function parseAgentEnv(
-    raw: string | undefined,
-    fallbackName: string
-  ): ParsedAgentRef {
-    const val = (raw || fallbackName).trim();
-    const [name, version] = val.split(":");
+function parseAgentEnv(
+  raw: string | undefined,
+  fallbackName: string
+): ParsedAgentRef {
+  const val = (raw || fallbackName).trim();
+  const [name, version] = val.split(":");
+  return {
+    name: name.trim(),
+    version: version?.trim() || undefined,
+  };
+}
+
+let cachedEntraToken: { token: string; expiresAt: number } | null = null;
+
+/**
+ * Always uses Microsoft Entra ID authentication first (required for Foundry Agents with MCP / Foundry IQ Knowledge Bases):
+ * 1) In Azure Web App (Production): uses System-Assigned Managed Identity (IDENTITY_ENDPOINT / IDENTITY_HEADER)
+ * 2) Locally: uses active `az login` session via `az account get-access-token --resource https://ai.azure.com`
+ */
+async function getFoundryAuthHeaders(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (cachedEntraToken && cachedEntraToken.expiresAt > now + 60_000) {
+    return { Authorization: `Bearer ${cachedEntraToken.token}` };
+  }
+
+  // 1. Azure Web App Managed Identity (when deployed to Azure App Service with Managed Identity ON)
+  const identityEndpoint = process.env.IDENTITY_ENDPOINT;
+  const identityHeader = process.env.IDENTITY_HEADER;
+  if (identityEndpoint && identityHeader) {
+    const miUrl = `${identityEndpoint}?api-version=2019-08-01&resource=${encodeURIComponent(
+      "https://ai.azure.com"
+    )}`;
+    const miRes = await fetch(miUrl, {
+      headers: { "X-IDENTITY-HEADER": identityHeader },
+    });
+    if (miRes.ok) {
+      const miData = await miRes.json();
+      if (miData.access_token) {
+        cachedEntraToken = {
+          token: miData.access_token,
+          expiresAt: now + 25 * 60_000,
+        };
+        return { Authorization: `Bearer ${miData.access_token}` };
+      }
+    }
+  }
+
+  // 2. Local Development: Azure CLI (`az login`)
+  try {
+    const { stdout } = await execAsync(
+      "az account get-access-token --resource https://ai.azure.com --query accessToken -o tsv"
+    );
+    const token = stdout.trim();
+    if (token) {
+      cachedEntraToken = { token, expiresAt: now + 15 * 60_000 };
+      return { Authorization: `Bearer ${token}` };
+    }
+  } catch {
+    // Fallback below if az CLI is not logged in
+  }
+
+  const apiKey = process.env.FOUNDRY_API_KEY?.trim();
+  if (apiKey) {
     return {
-      name: name.trim(),
-      version: version?.trim() || undefined,
+      "api-key": apiKey,
     };
   }
 
-  let cachedCliToken: { token: string; expiresAt: number } | null = null;
-
-  async function getFoundryAuthHeaders(): Promise<Record<string, string>> {
-    const apiKey = process.env.FOUNDRY_API_KEY?.trim();
-    if (apiKey) {
-      return {
-        "api-key": apiKey,
-      };
-    }
-
-    const now = Date.now();
-    if (cachedCliToken && cachedCliToken.expiresAt > now + 60_000) {
-      return { Authorization: `Bearer ${cachedCliToken.token}` };
-    }
-
-    try {
-      const cmd = process.platform === "win32" ? "az.cmd" : "az";
-      const { stdout } = await execFileAsync(cmd, [
-        "account",
-        "get-access-token",
-        "--resource",
-        "https://ai.azure.com",
-        "--query",
-        "accessToken",
-        "-o",
-        "tsv",
-      ]);
-      const token = stdout.trim();
-      if (token) {
-        cachedCliToken = { token, expiresAt: now + 10 * 60_000 };
-        return { Authorization: `Bearer ${token}` };
-      }
-    } catch {
-      // No CLI token
-    }
-
-    throw new Error(
-      "Missing FOUNDRY_API_KEY in .env.local (and no active `az login` session found)."
-    );
-  }
+  throw new Error(
+    "Microsoft Entra authentication failed. Run `az login` locally, or enable Managed Identity on Azure Web App."
+  );
+}
 
   interface FoundryCallResult {
     text: string;

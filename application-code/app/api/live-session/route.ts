@@ -1,8 +1,64 @@
 import { NextRequest, NextResponse } from "next/server";
+import { exec } from "child_process";
+import { promisify } from "util";
+
+const execAsync = promisify(exec);
 
 interface ParsedAgentRef {
   name: string;
   version?: string;
+}
+
+let cachedLiveEntraToken: { token: string; expiresAt: number } | null = null;
+
+async function getFoundryEntraHeaders(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (cachedLiveEntraToken && cachedLiveEntraToken.expiresAt > now + 60_000) {
+    return { Authorization: `Bearer ${cachedLiveEntraToken.token}` };
+  }
+
+  const identityEndpoint = process.env.IDENTITY_ENDPOINT;
+  const identityHeader = process.env.IDENTITY_HEADER;
+  if (identityEndpoint && identityHeader) {
+    const miUrl = `${identityEndpoint}?api-version=2019-08-01&resource=${encodeURIComponent(
+      "https://ai.azure.com"
+    )}`;
+    const miRes = await fetch(miUrl, {
+      headers: { "X-IDENTITY-HEADER": identityHeader },
+    });
+    if (miRes.ok) {
+      const miData = await miRes.json();
+      if (miData.access_token) {
+        cachedLiveEntraToken = {
+          token: miData.access_token,
+          expiresAt: now + 25 * 60_000,
+        };
+        return { Authorization: `Bearer ${miData.access_token}` };
+      }
+    }
+  }
+
+  try {
+    const { stdout } = await execAsync(
+      "az account get-access-token --resource https://ai.azure.com --query accessToken -o tsv"
+    );
+    const token = stdout.trim();
+    if (token) {
+      cachedLiveEntraToken = { token, expiresAt: now + 15 * 60_000 };
+      return { Authorization: `Bearer ${token}` };
+    }
+  } catch {
+    // Fallback below
+  }
+
+  const apiKey = process.env.FOUNDRY_API_KEY?.trim();
+  if (apiKey) {
+    return { "api-key": apiKey };
+  }
+
+  throw new Error(
+    "Microsoft Entra authentication failed. Run `az login` locally, or enable Managed Identity on Azure Web App."
+  );
 }
 
 function parseAgentEnv(
@@ -98,13 +154,7 @@ Summarize the specialist's findings clearly in natural spoken language.`,
  */
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = process.env.FOUNDRY_API_KEY?.trim();
-    if (!apiKey) {
-      return NextResponse.json(
-        { error: "Missing FOUNDRY_API_KEY" },
-        { status: 400 }
-      );
-    }
+    const authHeaders = await getFoundryEntraHeaders();
 
     const body = await req.json();
     const target: "knowledge" | "advisor" | "navigator" =
@@ -147,7 +197,7 @@ export async function POST(req: NextRequest) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "api-key": apiKey,
+        ...authHeaders,
       },
       body: JSON.stringify({
         agent_reference: agentReferencePayload,
