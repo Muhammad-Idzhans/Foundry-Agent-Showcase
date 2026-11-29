@@ -1,0 +1,541 @@
+import { NextRequest } from "next/server";
+import { execFile } from "child_process";
+import { promisify } from "util";
+
+const execFileAsync = promisify(execFile);
+
+interface ParsedAgentRef {
+  name: string;
+  version?: string;
+}
+
+  function parseAgentEnv(
+    raw: string | undefined,
+    fallbackName: string
+  ): ParsedAgentRef {
+    const val = (raw || fallbackName).trim();
+    const [name, version] = val.split(":");
+    return {
+      name: name.trim(),
+      version: version?.trim() || undefined,
+    };
+  }
+
+  let cachedCliToken: { token: string; expiresAt: number } | null = null;
+
+  async function getFoundryAuthHeaders(): Promise<Record<string, string>> {
+    const apiKey = process.env.FOUNDRY_API_KEY?.trim();
+    if (apiKey) {
+      return {
+        "api-key": apiKey,
+      };
+    }
+
+    const now = Date.now();
+    if (cachedCliToken && cachedCliToken.expiresAt > now + 60_000) {
+      return { Authorization: `Bearer ${cachedCliToken.token}` };
+    }
+
+    try {
+      const cmd = process.platform === "win32" ? "az.cmd" : "az";
+      const { stdout } = await execFileAsync(cmd, [
+        "account",
+        "get-access-token",
+        "--resource",
+        "https://ai.azure.com",
+        "--query",
+        "accessToken",
+        "-o",
+        "tsv",
+      ]);
+      const token = stdout.trim();
+      if (token) {
+        cachedCliToken = { token, expiresAt: now + 10 * 60_000 };
+        return { Authorization: `Bearer ${token}` };
+      }
+    } catch {
+      // No CLI token
+    }
+
+    throw new Error(
+      "Missing FOUNDRY_API_KEY in .env.local (and no active `az login` session found)."
+    );
+  }
+
+  interface FoundryCallResult {
+    text: string;
+    citations: Array<{
+      index: number;
+      title: string;
+      docType: "pdf" | "portal" | "sql";
+      sourceLabel: string;
+      page?: number;
+      url?: string;
+      snippet: string;
+    }>;
+  }
+
+  /**
+   * Calls a Microsoft Foundry Agent (<agent-name>:<agent-version>) via the Project Responses API
+   */
+  async function callFoundryAgent(
+    agentRef: ParsedAgentRef,
+    inputPrompt: string
+  ): Promise<FoundryCallResult> {
+    const endpoint = (
+      process.env.FOUNDRY_PROJECT_ENDPOINT ||
+      "https://isddemos-shared-foundry-swedencentral.services.ai.azure.com/api/projects/foundry-agent-showcase"
+    ).replace(/\/$/, "");
+
+    const authHeaders = await getFoundryAuthHeaders();
+    const url = `${endpoint}/openai/v1/responses`;
+
+    const agentReferencePayload: Record<string, string> = {
+      type: "agent_reference",
+      name: agentRef.name,
+    };
+    if (agentRef.version) {
+      agentReferencePayload.version = agentRef.version;
+    }
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeaders,
+      },
+      body: JSON.stringify({
+        agent_reference: agentReferencePayload,
+        input: inputPrompt,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(
+          `Foundry Agent '${agentRef.name}:${agentRef.version || "latest"
+          }' returned HTTP ${res.status}: ${errText}`
+      );
+    }
+
+    const data = await res.json();
+
+    let rawText = data.output_text || "";
+    const rawAnnotations: Array<{
+      title?: string;
+      url?: string;
+      filename?: string;
+      snippet?: string;
+    }> = [];
+
+    if (Array.isArray(data.output)) {
+      for (const item of data.output) {
+        if (Array.isArray(item.content)) {
+          for (const block of item.content) {
+            if (!rawText && typeof block.text === "string") {
+              rawText += block.text;
+            }
+            if (Array.isArray(block.annotations)) {
+              for (const ann of block.annotations) {
+                rawAnnotations.push({
+                  title:
+                    ann.title ||
+                    ann.filename ||
+                    ann.url_citation?.title ||
+                    ann.file_citation?.filename ||
+                    "Foundry IQ Document",
+                  url: ann.url || ann.url_citation?.url,
+                  snippet:
+                    ann.snippet ||
+                    ann.text ||
+                    "Retrieved from Microsoft Foundry Knowledge Base",
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const citations: FoundryCallResult["citations"] = [];
+    let citeCounter = 0;
+    const markerMap = new Map<string, number>();
+
+    const cleanedText = rawText.replace(
+      /【[^】]+】|\[ref_id:\d+\]|\[doc\d+\]/g,
+      (match: string) => {
+        if (!markerMap.has(match)) {
+          citeCounter += 1;
+          markerMap.set(match, citeCounter);
+          const ann = rawAnnotations[citeCounter - 1];
+          citations.push({
+            index: citeCounter,
+            title: ann?.title || `Knowledge Source #${citeCounter}`,
+            docType: ann?.url?.startsWith("http") ? "portal" : "pdf",
+            sourceLabel: "Foundry IQ",
+            url: ann?.url,
+            snippet:
+              ann?.snippet ||
+              "Verified excerpt retrieved by Foundry Agent via Foundry IQ.",
+          });
+        }
+        return `[${markerMap.get(match)}]`;
+      }
+    );
+
+    if (citations.length === 0 && rawAnnotations.length > 0) {
+      rawAnnotations.forEach((ann, idx) => {
+        citations.push({
+          index: idx + 1,
+          title: ann.title || `Source #${idx + 1}`,
+          docType: ann.url?.startsWith("http") ? "portal" : "pdf",
+          sourceLabel: "Foundry IQ",
+          url: ann.url,
+          snippet:
+            ann.snippet || "Verified excerpt retrieved from Foundry IQ.",
+        });
+      });
+    }
+
+    return { text: cleanedText, citations };
+  }
+
+  const LANGUAGE_INSTRUCTION: Record<string, string> = {
+    "en-US": "Respond in English.",
+    "ms-MY": "Jawab dalam Bahasa Melayu.",
+    "zh-CN": "请用中文回答。",
+    "ta-MY": "தயவுசெய்து தமிழில் பதிலளிக்கவும்.",
+    mix: "Match the user's language naturally (English, Bahasa Melayu, Chinese, Tamil, or mixed language).",
+  };
+
+  interface OrchestratorDecision {
+    action: "delegate" | "final";
+    target?: "knowledge" | "advisor" | "navigator";
+    questionForAgent?: string;
+    thought?: string;
+    finalAnswer?: string;
+  }
+
+  /**
+   * Parses the Orchestrator's JSON decision in the iterative Team Discussion loop
+   */
+  function parseOrchestratorDecision(raw: string): OrchestratorDecision {
+    const cleaned = raw
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+
+    const firstBrace = cleaned.indexOf("{");
+    const lastBrace = cleaned.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      try {
+        const obj = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        if (
+          obj.action === "delegate" &&
+          (obj.target === "knowledge" ||
+            obj.target === "advisor" ||
+            obj.target === "navigator")
+        ) {
+          return {
+            action: "delegate",
+            target: obj.target,
+            questionForAgent: obj.questionForAgent || obj.question || "",
+            thought: obj.thought || "",
+          };
+        }
+        if (obj.action === "final" || obj.finalAnswer) {
+          return {
+            action: "final",
+            finalAnswer: obj.finalAnswer || obj.answer || raw,
+            thought: obj.thought || "",
+          };
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+
+    return {
+      action: "final",
+      finalAnswer: raw,
+    };
+  }
+
+  export async function POST(req: NextRequest) {
+    const body = await req.json();
+    const userMessage: string = body.message || "";
+    const language: string = body.language || "mix";
+
+    const orchestratorRef = parseAgentEnv(
+      process.env.AGENT_ORCHESTRATOR,
+    "foundry-orchestrator-agent:4"
+    );
+    const knowledgeRef = parseAgentEnv(
+      process.env.AGENT_KNOWLEDGE,
+    "knowledge-qna-agent:3"
+    );
+    const advisorRef = parseAgentEnv(
+      process.env.AGENT_ELIGIBILITY,
+      "eligibility-checker-agent:2"
+    );
+    const navigatorRef = parseAgentEnv(
+      process.env.AGENT_NAVIGATOR,
+      "service-navigator-agent:2"
+    );
+
+    const specialists: Record<
+      "knowledge" | "advisor" | "navigator",
+      { ref: ParsedAgentRef; label: string }
+    > = {
+      knowledge: {
+        ref: knowledgeRef,
+        label: "Knowledge Base & Q&A Agent",
+      },
+      advisor: {
+        ref: advisorRef,
+        label: "Funding & Eligibility Checker Agent",
+      },
+      navigator: {
+        ref: navigatorRef,
+        label: "Service & Agency Navigator Agent",
+      },
+    };
+
+    const encoder = new TextEncoder();
+
+    const stream = new ReadableStream({
+      async start(controller) {
+        const sendEvent = (payload: Record<string, unknown>) => {
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)
+          );
+        };
+
+        try {
+          const langHint =
+            LANGUAGE_INSTRUCTION[language] || LANGUAGE_INSTRUCTION.mix;
+
+            // Team Discussion Scratchpad: records every back-and-forth between Orchestrator & Specialists
+            const teamTranscript: Array<{
+              turn: number;
+              agentId: "knowledge" | "advisor" | "navigator";
+              agentName: string;
+              questionAsked: string;
+              responseReceived: string;
+            }> = [];
+            const allCitations: FoundryCallResult["citations"] = [];
+
+  const MAX_DISCUSSION_ROUNDS = 3;
+  let finalAnswer = "";
+
+      for(let round = 1; round <= MAX_DISCUSSION_ROUNDS; round++) {
+      const tOrch = Date.now();
+      sendEvent({ type: "agent_active", agent: "orchestrator" });
+      sendEvent({
+        type: "agent_step",
+        step: {
+          id: `step-orch-round-${round}`,
+          agentId: "orchestrator",
+          action:
+            round === 1
+              ? `Evaluating user request (${orchestratorRef.name}:${orchestratorRef.version || "latest"
+              })…`
+              : `Reviewing specialist findings & checking if follow-up is needed (Round ${round})…`,
+          dataSource: "Foundry Agent Service",
+          status: "working",
+        },
+      });
+
+    const discussionHistory =
+      teamTranscript.length === 0
+        ? "No specialist agents have been consulted yet."
+        : teamTranscript
+          .map(
+            (t) =>
+              `[Round ${t.turn} -> Consulted '${t.agentId}' (${t.agentName})]\nQuestion Asked: ${t.questionAsked}\nSpecialist Findings:\n${t.responseReceived}`
+          )
+          .join("\n\n---\n\n");
+
+    const supervisorPrompt = `You are leading an iterative multi-agent team discussion to answer the user's message accurately.
+Available Specialist Agents:
+- "knowledge" (${knowledgeRef.name}): Guidelines, required documents, policies, procedures, general Q&A.
+- "advisor" (${advisorRef.name}): Funding/grant eligibility checks, business rules, company profile matching, grant amounts.
+- "navigator" (${navigatorRef.name}): Agency directory, online portals, websites, service navigation.
+
+User's Message: "${userMessage}"
+Language Requirement for Final Answer: ${langHint}
+
+Team Discussion Transcript So Far:
+${discussionHistory}
+
+Decide your next step and respond ONLY with valid JSON in one of these two formats:
+1) If you need to consult a specialist agent (or ask a previous specialist agent a deeper follow-up question based on what was discovered):
+{"action": "delegate", "target": "knowledge" | "advisor" | "navigator", "thought": "Brief 1-sentence reason why consulting this agent next", "questionForAgent": "Specific question and context for that specialist agent"}
+
+2) If the user message is a simple greeting/chitchat OR you have gathered sufficient specialist findings to give a complete answer:
+{"action": "final", "thought": "All required specialist insights gathered", "finalAnswer": "Your complete, well-formatted Markdown response to the user"}`;
+
+    const orchRes = await callFoundryAgent(
+      orchestratorRef,
+      supervisorPrompt
+    );
+    const decision = parseOrchestratorDecision(orchRes.text);
+
+    if (decision.action === "final" || !decision.target) {
+      finalAnswer = decision.finalAnswer || orchRes.text;
+      sendEvent({
+        type: "agent_step",
+        step: {
+          id: `step-orch-round-${round}`,
+          agentId: "orchestrator",
+          action:
+            teamTranscript.length === 0
+              ? `Answered directly by ${orchestratorRef.name}:${orchestratorRef.version || "latest"
+              }`
+              : `Synthesized final response after ${teamTranscript.length} specialist consultation(s)`,
+          dataSource: "Foundry Agent Service",
+          status: "done",
+          durationMs: Date.now() - tOrch,
+        },
+      });
+      break;
+    }
+
+    // Orchestrator chose to delegate / ask a follow-up to a specialist agent
+    const targetId = decision.target;
+    const targetSpec = specialists[targetId];
+    const subQuestion = decision.questionForAgent || userMessage;
+
+    sendEvent({
+      type: "agent_step",
+      step: {
+        id: `step-orch-round-${round}`,
+        agentId: "orchestrator",
+        action:
+          decision.thought ||
+          `Asking ${targetSpec.ref.name}: "${subQuestion.slice(0, 80)}"`,
+        dataSource: "Foundry Agent Service",
+        status: "done",
+        durationMs: Date.now() - tOrch,
+      },
+    });
+
+    // Run the chosen Specialist Agent
+    const tSpec = Date.now();
+    sendEvent({ type: "agent_active", agent: targetId });
+    sendEvent({
+      type: "agent_step",
+      step: {
+        id: `step-${targetId}-round-${round}`,
+        agentId: targetId,
+        action: `Orchestrator asked: "${subQuestion}"`,
+        status: "working",
+      },
+    });
+
+          const priorContext =
+      teamTranscript.length > 0
+        ? `\n\nContext from other agents in this discussion:\n${teamTranscript
+          .map((t) => `- ${t.agentName}: ${t.responseReceived}`)
+          .join("\n")}`
+        : "";
+
+    const specRes = await callFoundryAgent(
+      targetSpec.ref,
+      `User Original Request: "${userMessage}"\nOrchestrator's Specific Question for You: "${subQuestion}"${priorContext}\n\n[Language Instruction: ${langHint}]`
+    );
+
+      specRes.citations.forEach((c) => {
+        allCitations.push({
+          ...c,
+          index: allCitations.length + 1,
+        });
+      });
+
+      teamTranscript.push({
+        turn: round,
+        agentId: targetId,
+        agentName: `${targetSpec.ref.name}:${targetSpec.ref.version || "latest"
+          }`,
+        questionAsked: subQuestion,
+        responseReceived: specRes.text,
+      });
+
+      sendEvent({
+        type: "agent_step",
+        step: {
+          id: `step-${targetId}-round-${round}`,
+          agentId: targetId,
+          action: `Replied to Orchestrator (${targetSpec.ref.name}:${targetSpec.ref.version || "latest"
+            })`,
+          status: "done",
+          durationMs: Date.now() - tSpec,
+        },
+      });
+    }
+
+      // If we reached MAX_DISCUSSION_ROUNDS without a final synthesis yet, have Orchestrator synthesize now
+      if (!finalAnswer && teamTranscript.length > 0) {
+        sendEvent({ type: "agent_active", agent: "orchestrator" });
+          const synthPrompt = `Synthesize the following multi-agent team discussion into one clear, complete response for the user.
+User Message: "${userMessage}"
+Language Requirement: ${ langHint }
+
+Team Findings:
+${teamTranscript
+            .map(
+              (t) =>
+                `### ${t.agentName} (Asked: ${t.questionAsked})\n${t.responseReceived}`
+            )
+            .join("\n\n")}`;
+
+        const synthRes = await callFoundryAgent(orchestratorRef, synthPrompt);
+        finalAnswer = synthRes.text;
+      }
+
+      // Stream the final answer smoothly to the UI
+      const chunks = finalAnswer.split(/(?=[ \n])/);
+      for (let i = 0; i < chunks.length; i += 4) {
+        sendEvent({
+          type: "text_delta",
+          text: chunks.slice(i, i + 4).join(""),
+        });
+      }
+
+      if (allCitations.length > 0) {
+        sendEvent({ type: "citations", items: allCitations });
+      }
+
+      sendEvent({
+        type: "suggestions",
+        items: [
+          "What supporting documents are required?",
+          "Can you check our company eligibility?",
+          "Which online agency portal should I use?",
+        ],
+      });
+
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Unknown Foundry error";
+      sendEvent({
+        type: "text_delta",
+        text: `⚠️ **Foundry Agent Error:** ${message}`,
+      });
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    }
+  },
+});
+
+return new Response(stream, {
+  headers: {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+  },
+});
+}

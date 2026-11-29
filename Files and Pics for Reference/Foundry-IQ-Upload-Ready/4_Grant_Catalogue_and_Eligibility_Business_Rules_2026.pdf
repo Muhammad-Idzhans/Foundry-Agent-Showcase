@@ -1,0 +1,81 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 3213 >>
+stream
+BT
+/F1 10.5 Tf
+45 790 Td
+14 TL
+(STRUCTURED GRANT CATALOGUE & DETERMINISTIC ELIGIBILITY BUSINESS RULES \(2026\)) Tj T*
+(Document Code: SQL-RULES-2026 | Page 1 of 1) Tj T*
+(=========================================================================) Tj T*
+( ) Tj T*
+(PROGRAMME 1: TECHNOLOGY COMMERCIALISATION FUND \(Code: TCF-2026\)) Tj T*
+(- Managing Agency: MTDC / Technology Commercialisation Division) Tj T*
+(- Maximum Grant Amount: RM 3,500,000 \(RM 3.5M\)) Tj T*
+(- Rule 1 \(Company Age\): Minimum 2.0 years registered in SSM \(company_age_years >= 2\)) Tj T*
+(- Rule 2 \(Local Equity\): Minimum 51% Malaysian shareholding \(local_equity_pct >= 51\)) Tj T*
+(- Rule 3 \(Annual Revenue\): Between RM 500,000 and RM 50,000,000 \(annual_revenue <= 50000000\)) Tj T*
+(- Rule 4 \(Minimum Employees\): At least 10 full-time employees \(employees >= 10\)) Tj T*
+(- Rule 5 \(Technology Readiness\): Minimum TRL-6 validated prototype \(trl_level >= 6\)) Tj T*
+( ) Tj T*
+(PROGRAMME 2: APPLIED INNOVATION FUND \(Code: AIF-2026\)) Tj T*
+(- Managing Agency: Innovation & Applied R&D Division) Tj T*
+(- Maximum Grant Amount: RM 1,500,000 \(RM 1.5M\)) Tj T*
+(- Rule 1 \(Company Age\): Minimum 1.0 year registered in SSM \(company_age_years >= 1\)) Tj T*
+(- Rule 2 \(Local Equity\): Minimum 51% Malaysian shareholding \(local_equity_pct >= 51\)) Tj T*
+(- Rule 3 \(Annual Revenue\): Maximum RM 25,000,000 \(annual_revenue <= 25000000\)) Tj T*
+(- Rule 4 \(Minimum Employees\): At least 5 full-time employees \(employees >= 5\)) Tj T*
+(- Rule 5 \(Technology Readiness\): Minimum TRL-4 lab prototype \(trl_level >= 4\)) Tj T*
+( ) Tj T*
+(PROGRAMME 3: EARLY-STAGE STARTUP CATALYST GRANT \(Code: START-2026\)) Tj T*
+(- Managing Agency: Cradle Fund) Tj T*
+(- Maximum Grant Amount: RM 500,000 \(100% Grant, Zero Matching Required\)) Tj T*
+(- Rule 1 \(Company Age\): Between 0.5 years \(6 months\) and 3.0 years maximum) Tj T*
+(- Rule 2 \(Local Equity\): Minimum 51% Malaysian shareholding) Tj T*
+(- Rule 3 \(Annual Revenue\): Maximum RM 5,000,000 \(annual_revenue <= 5000000\)) Tj T*
+(- Rule 4 \(Minimum Employees\): At least 2 founders/employees \(employees >= 2\)) Tj T*
+(- Rule 5 \(Technology Readiness\): Minimum TRL-3 proof of concept) Tj T*
+( ) Tj T*
+(PROGRAMME 4: GREEN & SUSTAINABLE TECH INNOVATION GRANT \(Code: GREEN-2026\)) Tj T*
+(- Managing Agency: Green Technology & Climate Innovation Division) Tj T*
+(- Maximum Grant Amount: RM 2,500,000 \(RM 2.5M\)) Tj T*
+(- Rule 1 \(Company Age\): Minimum 1.5 years registered in SSM) Tj T*
+(- Rule 2 \(Local Equity\): Minimum 51% Malaysian shareholding) Tj T*
+(- Rule 3 \(Annual Revenue\): Maximum RM 50,000,000) Tj T*
+(- Rule 4 \(Sector Requirement\): Renewable energy, EV, carbon capture, circular economy, ESG tech) Tj T*
+( ) Tj T*
+(PROGRAMME 5: NATIONAL DEEP-TECH CONSORTIUM GRANT \(Code: DEEP-2026\)) Tj T*
+(- Managing Agency: MIMOS & Strategic Research Division) Tj T*
+(- Maximum Grant Amount: RM 5,000,000 \(RM 5.0M\)) Tj T*
+(- Rule 1 \(Company Age\): Minimum 3.0 years registered in SSM) Tj T*
+(- Rule 2 \(Local Equity\): Minimum 60% Malaysian shareholding) Tj T*
+(- Rule 3 \(University Partner\): Mandatory collaboration with >= 1 local university/research institute) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000003450 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+3576
+%%EOF
