@@ -1,0 +1,4174 @@
+﻿===== FILE: Files and Pics for Reference/Foundry-IQ-Upload-Ready/azure_sql_seed.sql =====
+-- ============================================================================
+-- AZURE SQL SEED SCRIPT FOR FOUNDRY AGENT SHOWCASE (ELIGIBILITY CHECKER)
+-- Run this in Azure Portal -> SQL Database -> Query Editor
+-- ============================================================================
+
+CREATE TABLE GrantProgrammes (
+    ProgrammeCode NVARCHAR(20) PRIMARY KEY,
+    ProgrammeName NVARCHAR(150) NOT NULL,
+    ManagingAgency NVARCHAR(120) NOT NULL,
+    PortalUrl NVARCHAR(200) NOT NULL,
+    MaxGrantAmountMYR DECIMAL(15, 2) NOT NULL,
+    MaxDurationMonths INT NOT NULL,
+    MinCompanyAgeYears DECIMAL(4, 1) NOT NULL,
+    MaxCompanyAgeYears DECIMAL(4, 1) NULL,
+    MinLocalEquityPct INT NOT NULL,
+    MaxAnnualRevenueMYR DECIMAL(15, 2) NOT NULL,
+    MinEmployees INT NOT NULL,
+    MinTrlLevel INT NOT NULL,
+    TargetSectors NVARCHAR(300) NOT NULL,
+    RequiresUniversityPartner BIT NOT NULL DEFAULT 0
+);
+
+INSERT INTO GrantProgrammes VALUES
+('TCF-2026', 'Technology Commercialisation Fund (TCF)', 'MTDC & Commercialisation Division', 'https://edana.mosti.gov.my', 3500000.00, 24, 2.0, NULL, 51, 50000000.00, 10, 6, 'Deep-Tech, AI, Manufacturing, Biotech, Advanced Engineering', 0),
+('AIF-2026', 'Applied Innovation Fund (AIF)', 'Innovation & Applied R&D Division', 'https://edana.mosti.gov.my', 1500000.00, 18, 1.0, NULL, 51, 25000000.00, 5, 4, 'AI, Robotics, Software, Biotech, Green Tech, IoT', 0),
+('START-2026', 'Early-Stage Startup Catalyst Grant (CIP Spark)', 'Cradle Fund (MYStartup)', 'https://www.cradle.com.my', 500000.00, 12, 0.5, 3.0, 51, 5000000.00, 2, 3, 'Tech Startups, Digital Platforms, AI, SaaS, Hardware Spin-offs', 0),
+('GREEN-2026', 'Green & Sustainable Tech Innovation Grant', 'Green Technology Division', 'https://edana.mosti.gov.my', 2500000.00, 24, 1.5, NULL, 51, 50000000.00, 5, 5, 'Renewable Energy, EV, Carbon Capture, Circular Economy, ESG', 0),
+('DEEP-2026', 'National Deep-Tech Consortium Grant', 'MIMOS & Strategic R&D Division', 'https://edana.mosti.gov.my', 5000000.00, 36, 3.0, NULL, 60, 100000000.00, 15, 5, 'Semiconductors, Quantum, National AI, Advanced Materials', 1);
+
+===== FILE: README.md =====
+===== FILE: application-code/.env.example =====
+# Microsoft Foundry Project & OpenAI Endpoints (Sweden Central)
+FOUNDRY_PROJECT_ENDPOINT=https://isddemos-shared-foundry-swedencentral.services.ai.azure.com/api/projects/foundry-agent-showcase
+FOUNDRY_OPENAI_ENDPOINT=https://isddemos-shared-foundry-swedencentral.openai.azure.com
+
+# Paste your Foundry API Key below (or leave blank if authenticated via `az login`)
+FOUNDRY_API_KEY=
+
+# Agents in <agent-name>:<agent-version> format
+AGENT_ORCHESTRATOR=foundry-orchestrator-agent:4
+AGENT_ORCHESTRATOR_LIVE=foundry-orchestrator-agent:5
+AGENT_KNOWLEDGE=knowledge-qna-agent:3
+AGENT_ELIGIBILITY=eligibility-checker-agent:2
+AGENT_NAVIGATOR=service-navigator-agent:2
+
+# Foundry Voice Live settings (uses existing gpt-5.4 / gpt-realtime-mini + Ava Dragon HD)
+VOICE_LIVE_MODEL=gpt-5.4
+VOICE_LIVE_REALTIME_FALLBACK=gpt-realtime-mini
+VOICE_LIVE_VOICE=en-US-Ava:DragonHDLatestNeural
+
+# Azure Speech Service (defaults to FOUNDRY_API_KEY & swedencentral if left blank)
+AZURE_SPEECH_KEY=
+AZURE_SPEECH_REGION=swedencentral
+
+===== FILE: application-code/.gitignore =====
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env.local
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+===== FILE: application-code/AGENTS.md =====
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes â€” APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` â€” verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+===== FILE: application-code/README.md =====
+This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+
+## Getting Started
+
+First, run the development server:
+
+```bash
+npm run dev
+# or
+yarn dev
+# or
+pnpm dev
+# or
+bun dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+
+This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+
+## Learn More
+
+To learn more about Next.js, take a look at the following resources:
+
+- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
+- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+
+You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+
+## Deploy on Vercel
+
+The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+
+Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+===== FILE: application-code/app/api/chat/route.ts =====
+import { NextRequest } from "next/server";
+import { execFile } from "child_process";
+import { promisify } from "util";
+
+const execFileAsync = promisify(execFile);
+
+interface ParsedAgentRef {
+  name: string;
+  version?: string;
+}
+
+  function parseAgentEnv(
+    raw: string | undefined,
+    fallbackName: string
+  ): ParsedAgentRef {
+    const val = (raw || fallbackName).trim();
+    const [name, version] = val.split(":");
+    return {
+      name: name.trim(),
+      version: version?.trim() || undefined,
+    };
+  }
+
+  let cachedCliToken: { token: string; expiresAt: number } | null = null;
+
+  async function getFoundryAuthHeaders(): Promise<Record<string, string>> {
+    const apiKey = process.env.FOUNDRY_API_KEY?.trim();
+    if (apiKey) {
+      return {
+        "api-key": apiKey,
+      };
+    }
+
+    const now = Date.now();
+    if (cachedCliToken && cachedCliToken.expiresAt > now + 60_000) {
+      return { Authorization: `Bearer ${cachedCliToken.token}` };
+    }
+
+    try {
+      const cmd = process.platform === "win32" ? "az.cmd" : "az";
+      const { stdout } = await execFileAsync(cmd, [
+        "account",
+        "get-access-token",
+        "--resource",
+        "https://ai.azure.com",
+        "--query",
+        "accessToken",
+        "-o",
+        "tsv",
+      ]);
+      const token = stdout.trim();
+      if (token) {
+        cachedCliToken = { token, expiresAt: now + 10 * 60_000 };
+        return { Authorization: `Bearer ${token}` };
+      }
+    } catch {
+      // No CLI token
+    }
+
+    throw new Error(
+      "Missing FOUNDRY_API_KEY in .env.local (and no active `az login` session found)."
+    );
+  }
+
+  interface FoundryCallResult {
+    text: string;
+    citations: Array<{
+      index: number;
+      title: string;
+      docType: "pdf" | "portal" | "sql";
+      sourceLabel: string;
+      page?: number;
+      url?: string;
+      snippet: string;
+    }>;
+  }
+
+  /**
+   * Calls a Microsoft Foundry Agent (<agent-name>:<agent-version>) via the Project Responses API
+   */
+  async function callFoundryAgent(
+    agentRef: ParsedAgentRef,
+    inputPrompt: string
+  ): Promise<FoundryCallResult> {
+    const endpoint = (
+      process.env.FOUNDRY_PROJECT_ENDPOINT ||
+      "https://isddemos-shared-foundry-swedencentral.services.ai.azure.com/api/projects/foundry-agent-showcase"
+    ).replace(/\/$/, "");
+
+    const authHeaders = await getFoundryAuthHeaders();
+    const url = `${endpoint}/openai/v1/responses`;
+
+    const agentReferencePayload: Record<string, string> = {
+      type: "agent_reference",
+      name: agentRef.name,
+    };
+    if (agentRef.version) {
+      agentReferencePayload.version = agentRef.version;
+    }
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeaders,
+      },
+      body: JSON.stringify({
+        agent_reference: agentReferencePayload,
+        input: inputPrompt,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(
+          `Foundry Agent '${agentRef.name}:${agentRef.version || "latest"
+          }' returned HTTP ${res.status}: ${errText}`
+      );
+    }
+
+    const data = await res.json();
+
+    let rawText = data.output_text || "";
+    const rawAnnotations: Array<{
+      title?: string;
+      url?: string;
+      filename?: string;
+      snippet?: string;
+    }> = [];
+
+    if (Array.isArray(data.output)) {
+      for (const item of data.output) {
+        if (Array.isArray(item.content)) {
+          for (const block of item.content) {
+            if (!rawText && typeof block.text === "string") {
+              rawText += block.text;
+            }
+            if (Array.isArray(block.annotations)) {
+              for (const ann of block.annotations) {
+                rawAnnotations.push({
+                  title:
+                    ann.title ||
+                    ann.filename ||
+                    ann.url_citation?.title ||
+                    ann.file_citation?.filename ||
+                    "Foundry IQ Document",
+                  url: ann.url || ann.url_citation?.url,
+                  snippet:
+                    ann.snippet ||
+                    ann.text ||
+                    "Retrieved from Microsoft Foundry Knowledge Base",
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const citations: FoundryCallResult["citations"] = [];
+    let citeCounter = 0;
+    const markerMap = new Map<string, number>();
+
+    const cleanedText = rawText.replace(
+      /ã€[^ã€‘]+ã€‘|\[ref_id:\d+\]|\[doc\d+\]/g,
+      (match: string) => {
+        if (!markerMap.has(match)) {
+          citeCounter += 1;
+          markerMap.set(match, citeCounter);
+          const ann = rawAnnotations[citeCounter - 1];
+          citations.push({
+            index: citeCounter,
+            title: ann?.title || `Knowledge Source #${citeCounter}`,
+            docType: ann?.url?.startsWith("http") ? "portal" : "pdf",
+            sourceLabel: "Foundry IQ",
+            url: ann?.url,
+            snippet:
+              ann?.snippet ||
+              "Verified excerpt retrieved by Foundry Agent via Foundry IQ.",
+          });
+        }
+        return `[${markerMap.get(match)}]`;
+      }
+    );
+
+    if (citations.length === 0 && rawAnnotations.length > 0) {
+      rawAnnotations.forEach((ann, idx) => {
+        citations.push({
+          index: idx + 1,
+          title: ann.title || `Source #${idx + 1}`,
+          docType: ann.url?.startsWith("http") ? "portal" : "pdf",
+          sourceLabel: "Foundry IQ",
+          url: ann.url,
+          snippet:
+            ann.snippet || "Verified excerpt retrieved from Foundry IQ.",
+        });
+      });
+    }
+
+    return { text: cleanedText, citations };
+  }
+
+  const LANGUAGE_INSTRUCTION: Record<string, string> = {
+    "en-US": "Respond in English.",
+    "ms-MY": "Jawab dalam Bahasa Melayu.",
+    "zh-CN": "è¯·ç”¨ä¸­æ–‡å›žç­”ã€‚",
+    "ta-MY": "à®¤à®¯à®µà¯à®šà¯†à®¯à¯à®¤à¯ à®¤à®®à®¿à®´à®¿à®²à¯ à®ªà®¤à®¿à®²à®³à®¿à®•à¯à®•à®µà¯à®®à¯.",
+    mix: "Match the user's language naturally (English, Bahasa Melayu, Chinese, Tamil, or mixed language).",
+  };
+
+  interface OrchestratorDecision {
+    action: "delegate" | "final";
+    target?: "knowledge" | "advisor" | "navigator";
+    questionForAgent?: string;
+    thought?: string;
+    finalAnswer?: string;
+  }
+
+  /**
+   * Parses the Orchestrator's JSON decision in the iterative Team Discussion loop
+   */
+  function parseOrchestratorDecision(raw: string): OrchestratorDecision {
+    const cleaned = raw
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+
+    const firstBrace = cleaned.indexOf("{");
+    const lastBrace = cleaned.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      try {
+        const obj = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        if (
+          obj.action === "delegate" &&
+          (obj.target === "knowledge" ||
+            obj.target === "advisor" ||
+            obj.target === "navigator")
+        ) {
+          return {
+            action: "delegate",
+            target: obj.target,
+            questionForAgent: obj.questionForAgent || obj.question || "",
+            thought: obj.thought || "",
+          };
+        }
+        if (obj.action === "final" || obj.finalAnswer) {
+          return {
+            action: "final",
+            finalAnswer: obj.finalAnswer || obj.answer || raw,
+            thought: obj.thought || "",
+          };
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+
+    return {
+      action: "final",
+      finalAnswer: raw,
+    };
+  }
+
+  export async function POST(req: NextRequest) {
+    const body = await req.json();
+    const userMessage: string = body.message || "";
+    const language: string = body.language || "mix";
+
+    const orchestratorRef = parseAgentEnv(
+      process.env.AGENT_ORCHESTRATOR,
+    "foundry-orchestrator-agent:4"
+    );
+    const knowledgeRef = parseAgentEnv(
+      process.env.AGENT_KNOWLEDGE,
+    "knowledge-qna-agent:3"
+    );
+    const advisorRef = parseAgentEnv(
+      process.env.AGENT_ELIGIBILITY,
+      "eligibility-checker-agent:2"
+    );
+    const navigatorRef = parseAgentEnv(
+      process.env.AGENT_NAVIGATOR,
+      "service-navigator-agent:2"
+    );
+
+    const specialists: Record<
+      "knowledge" | "advisor" | "navigator",
+      { ref: ParsedAgentRef; label: string }
+    > = {
+      knowledge: {
+        ref: knowledgeRef,
+        label: "Knowledge Base & Q&A Agent",
+      },
+      advisor: {
+        ref: advisorRef,
+        label: "Funding & Eligibility Checker Agent",
+      },
+      navigator: {
+        ref: navigatorRef,
+        label: "Service & Agency Navigator Agent",
+      },
+    };
+
+    const encoder = new TextEncoder();
+
+    const stream = new ReadableStream({
+      async start(controller) {
+        const sendEvent = (payload: Record<string, unknown>) => {
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)
+          );
+        };
+
+        try {
+          const langHint =
+            LANGUAGE_INSTRUCTION[language] || LANGUAGE_INSTRUCTION.mix;
+
+            // Team Discussion Scratchpad: records every back-and-forth between Orchestrator & Specialists
+            const teamTranscript: Array<{
+              turn: number;
+              agentId: "knowledge" | "advisor" | "navigator";
+              agentName: string;
+              questionAsked: string;
+              responseReceived: string;
+            }> = [];
+            const allCitations: FoundryCallResult["citations"] = [];
+
+  const MAX_DISCUSSION_ROUNDS = 3;
+  let finalAnswer = "";
+
+      for(let round = 1; round <= MAX_DISCUSSION_ROUNDS; round++) {
+      const tOrch = Date.now();
+      sendEvent({ type: "agent_active", agent: "orchestrator" });
+      sendEvent({
+        type: "agent_step",
+        step: {
+          id: `step-orch-round-${round}`,
+          agentId: "orchestrator",
+          action:
+            round === 1
+              ? `Evaluating user request (${orchestratorRef.name}:${orchestratorRef.version || "latest"
+              })â€¦`
+              : `Reviewing specialist findings & checking if follow-up is needed (Round ${round})â€¦`,
+          dataSource: "Foundry Agent Service",
+          status: "working",
+        },
+      });
+
+    const discussionHistory =
+      teamTranscript.length === 0
+        ? "No specialist agents have been consulted yet."
+        : teamTranscript
+          .map(
+            (t) =>
+              `[Round ${t.turn} -> Consulted '${t.agentId}' (${t.agentName})]\nQuestion Asked: ${t.questionAsked}\nSpecialist Findings:\n${t.responseReceived}`
+          )
+          .join("\n\n---\n\n");
+
+    const supervisorPrompt = `You are leading an iterative multi-agent team discussion to answer the user's message accurately.
+Available Specialist Agents:
+- "knowledge" (${knowledgeRef.name}): Guidelines, required documents, policies, procedures, general Q&A.
+- "advisor" (${advisorRef.name}): Funding/grant eligibility checks, business rules, company profile matching, grant amounts.
+- "navigator" (${navigatorRef.name}): Agency directory, online portals, websites, service navigation.
+
+User's Message: "${userMessage}"
+Language Requirement for Final Answer: ${langHint}
+
+Team Discussion Transcript So Far:
+${discussionHistory}
+
+Decide your next step and respond ONLY with valid JSON in one of these two formats:
+1) If you need to consult a specialist agent (or ask a previous specialist agent a deeper follow-up question based on what was discovered):
+{"action": "delegate", "target": "knowledge" | "advisor" | "navigator", "thought": "Brief 1-sentence reason why consulting this agent next", "questionForAgent": "Specific question and context for that specialist agent"}
+
+2) If the user message is a simple greeting/chitchat OR you have gathered sufficient specialist findings to give a complete answer:
+{"action": "final", "thought": "All required specialist insights gathered", "finalAnswer": "Your complete, well-formatted Markdown response to the user"}`;
+
+    const orchRes = await callFoundryAgent(
+      orchestratorRef,
+      supervisorPrompt
+    );
+    const decision = parseOrchestratorDecision(orchRes.text);
+
+    if (decision.action === "final" || !decision.target) {
+      finalAnswer = decision.finalAnswer || orchRes.text;
+      sendEvent({
+        type: "agent_step",
+        step: {
+          id: `step-orch-round-${round}`,
+          agentId: "orchestrator",
+          action:
+            teamTranscript.length === 0
+              ? `Answered directly by ${orchestratorRef.name}:${orchestratorRef.version || "latest"
+              }`
+              : `Synthesized final response after ${teamTranscript.length} specialist consultation(s)`,
+          dataSource: "Foundry Agent Service",
+          status: "done",
+          durationMs: Date.now() - tOrch,
+        },
+      });
+      break;
+    }
+
+    // Orchestrator chose to delegate / ask a follow-up to a specialist agent
+    const targetId = decision.target;
+    const targetSpec = specialists[targetId];
+    const subQuestion = decision.questionForAgent || userMessage;
+
+    sendEvent({
+      type: "agent_step",
+      step: {
+        id: `step-orch-round-${round}`,
+        agentId: "orchestrator",
+        action:
+          decision.thought ||
+          `Asking ${targetSpec.ref.name}: "${subQuestion.slice(0, 80)}"`,
+        dataSource: "Foundry Agent Service",
+        status: "done",
+        durationMs: Date.now() - tOrch,
+      },
+    });
+
+    // Run the chosen Specialist Agent
+    const tSpec = Date.now();
+    sendEvent({ type: "agent_active", agent: targetId });
+    sendEvent({
+      type: "agent_step",
+      step: {
+        id: `step-${targetId}-round-${round}`,
+        agentId: targetId,
+        action: `Orchestrator asked: "${subQuestion}"`,
+        status: "working",
+      },
+    });
+
+          const priorContext =
+      teamTranscript.length > 0
+        ? `\n\nContext from other agents in this discussion:\n${teamTranscript
+          .map((t) => `- ${t.agentName}: ${t.responseReceived}`)
+          .join("\n")}`
+        : "";
+
+    const specRes = await callFoundryAgent(
+      targetSpec.ref,
+      `User Original Request: "${userMessage}"\nOrchestrator's Specific Question for You: "${subQuestion}"${priorContext}\n\n[Language Instruction: ${langHint}]`
+    );
+
+      specRes.citations.forEach((c) => {
+        allCitations.push({
+          ...c,
+          index: allCitations.length + 1,
+        });
+      });
+
+      teamTranscript.push({
+        turn: round,
+        agentId: targetId,
+        agentName: `${targetSpec.ref.name}:${targetSpec.ref.version || "latest"
+          }`,
+        questionAsked: subQuestion,
+        responseReceived: specRes.text,
+      });
+
+      sendEvent({
+        type: "agent_step",
+        step: {
+          id: `step-${targetId}-round-${round}`,
+          agentId: targetId,
+          action: `Replied to Orchestrator (${targetSpec.ref.name}:${targetSpec.ref.version || "latest"
+            })`,
+          status: "done",
+          durationMs: Date.now() - tSpec,
+        },
+      });
+    }
+
+      // If we reached MAX_DISCUSSION_ROUNDS without a final synthesis yet, have Orchestrator synthesize now
+      if (!finalAnswer && teamTranscript.length > 0) {
+        sendEvent({ type: "agent_active", agent: "orchestrator" });
+          const synthPrompt = `Synthesize the following multi-agent team discussion into one clear, complete response for the user.
+User Message: "${userMessage}"
+Language Requirement: ${ langHint }
+
+Team Findings:
+${teamTranscript
+            .map(
+              (t) =>
+                `### ${t.agentName} (Asked: ${t.questionAsked})\n${t.responseReceived}`
+            )
+            .join("\n\n")}`;
+
+        const synthRes = await callFoundryAgent(orchestratorRef, synthPrompt);
+        finalAnswer = synthRes.text;
+      }
+
+      // Stream the final answer smoothly to the UI
+      const chunks = finalAnswer.split(/(?=[ \n])/);
+      for (let i = 0; i < chunks.length; i += 4) {
+        sendEvent({
+          type: "text_delta",
+          text: chunks.slice(i, i + 4).join(""),
+        });
+      }
+
+      if (allCitations.length > 0) {
+        sendEvent({ type: "citations", items: allCitations });
+      }
+
+      sendEvent({
+        type: "suggestions",
+        items: [
+          "What supporting documents are required?",
+          "Can you check our company eligibility?",
+          "Which online agency portal should I use?",
+        ],
+      });
+
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Unknown Foundry error";
+      sendEvent({
+        type: "text_delta",
+        text: `âš ï¸ **Foundry Agent Error:** ${message}`,
+      });
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    }
+  },
+});
+
+return new Response(stream, {
+  headers: {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+  },
+});
+}
+
+===== FILE: application-code/app/api/live-session/route.ts =====
+import { NextRequest, NextResponse } from "next/server";
+
+interface ParsedAgentRef {
+  name: string;
+  version?: string;
+}
+
+function parseAgentEnv(
+  raw: string | undefined,
+  fallbackName: string
+): ParsedAgentRef {
+  const val = (raw || fallbackName).trim();
+  const [name, version] = val.split(":");
+  return {
+    name: name.trim(),
+    version: version?.trim() || undefined,
+  };
+}
+
+/**
+ * GET /api/live-session
+ * Returns real-time WebSocket connection configurations for Microsoft Foundry Voice Live
+ * (and fallback Azure OpenAI Realtime endpoint) plus the specialist agent tool definition.
+ */
+export async function GET() {
+  const apiKey = process.env.FOUNDRY_API_KEY?.trim() || "";
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "Missing FOUNDRY_API_KEY in .env.local" },
+      { status: 400 }
+    );
+  }
+
+  const projectEndpoint = (
+    process.env.FOUNDRY_PROJECT_ENDPOINT ||
+    "https://isddemos-shared-foundry-swedencentral.services.ai.azure.com/api/projects/foundry-agent-showcase"
+  ).replace(/\/$/, "");
+
+  // Extract base Foundry host: https://isddemos-shared-foundry-swedencentral.services.ai.azure.com
+  const hostMatch = projectEndpoint.match(/^(https?:\/\/[^/]+)/i);
+  const servicesOrigin = (
+    hostMatch
+      ? hostMatch[1]
+      : "https://isddemos-shared-foundry-swedencentral.services.ai.azure.com"
+  ).replace(/^http/i, "ws");
+
+  const openaiOrigin = (
+    process.env.FOUNDRY_OPENAI_ENDPOINT ||
+    "https://isddemos-shared-foundry-swedencentral.openai.azure.com"
+  )
+    .replace(/\/openai\/v1\/?$/, "")
+    .replace(/\/$/, "")
+    .replace(/^http/i, "ws");
+
+  const liveAgentRef = parseAgentEnv(
+    process.env.AGENT_ORCHESTRATOR_LIVE,
+    "foundry-orchestrator-agent:5"
+  );
+  const voiceLiveModel = process.env.VOICE_LIVE_MODEL?.trim() || "gpt-5.4";
+  const realtimeFallback =
+    process.env.VOICE_LIVE_REALTIME_FALLBACK?.trim() || "gpt-realtime-mini";
+  const dragonVoice =
+    process.env.VOICE_LIVE_VOICE?.trim() || "en-US-Ava:DragonHDLatestNeural";
+
+  // 1. Primary: Microsoft Foundry Voice Live WebSocket (supports gpt-5.4 + Ava Dragon HD Latest)
+  const voiceLiveWsUrl = `${servicesOrigin}/voice-live/realtime?api-version=2025-05-01-preview&model=${encodeURIComponent(
+    voiceLiveModel
+  )}&api-key=${encodeURIComponent(apiKey)}`;
+
+  // 2. Fallback: Azure OpenAI Realtime WebSocket (gpt-realtime-mini native speech-to-speech)
+  const openaiRealtimeWsUrl = `${openaiOrigin}/openai/realtime?api-version=2024-10-01-preview&deployment=${encodeURIComponent(
+    realtimeFallback
+  )}&api-key=${encodeURIComponent(apiKey)}`;
+
+  return NextResponse.json({
+    voiceLiveWsUrl,
+    openaiRealtimeWsUrl,
+    liveAgent: liveAgentRef,
+    voiceLiveModel,
+    realtimeFallback,
+    dragonVoice,
+    instructions: `You are the Foundry Orchestrator Live Voice Agent (${liveAgentRef.name}:${
+      liveAgentRef.version || "latest"
+    }).
+You speak naturally, concisely, and conversationally with the user in real time (supporting English, Bahasa Melayu, Chinese, Tamil, or mixed language).
+Whenever the user asks about:
+- grant guidelines, required documents, policies, or application steps -> call consult_specialist_agent with target="knowledge"
+- company grant eligibility, funding amounts, or business rules -> call consult_specialist_agent with target="advisor"
+- which agency, online portal, or website to visit -> call consult_specialist_agent with target="navigator"
+Summarize the specialist's findings clearly in natural spoken language.`,
+  });
+}
+
+/**
+ * POST /api/live-session
+ * Executes a specialist agent tool call triggered by the real-time Voice Live session
+ * so the Multi-Agent Live View lights up and grounds the voice conversation in your 3 specialist agents.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const apiKey = process.env.FOUNDRY_API_KEY?.trim();
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "Missing FOUNDRY_API_KEY" },
+        { status: 400 }
+      );
+    }
+
+    const body = await req.json();
+    const target: "knowledge" | "advisor" | "navigator" =
+      body.target || "knowledge";
+    const question: string = body.question || "";
+
+    const agentMap: Record<
+      "knowledge" | "advisor" | "navigator",
+      ParsedAgentRef
+    > = {
+      knowledge: parseAgentEnv(
+        process.env.AGENT_KNOWLEDGE,
+        "knowledge-qna-agent:3"
+      ),
+      advisor: parseAgentEnv(
+        process.env.AGENT_ELIGIBILITY,
+        "eligibility-checker-agent:2"
+      ),
+      navigator: parseAgentEnv(
+        process.env.AGENT_NAVIGATOR,
+        "service-navigator-agent:2"
+      ),
+    };
+
+    const selectedRef = agentMap[target] || agentMap.knowledge;
+    const endpoint = (
+      process.env.FOUNDRY_PROJECT_ENDPOINT ||
+      "https://isddemos-shared-foundry-swedencentral.services.ai.azure.com/api/projects/foundry-agent-showcase"
+    ).replace(/\/$/, "");
+
+    const agentReferencePayload: Record<string, string> = {
+      type: "agent_reference",
+      name: selectedRef.name,
+    };
+    if (selectedRef.version) {
+      agentReferencePayload.version = selectedRef.version;
+    }
+
+    const res = await fetch(`${endpoint}/openai/v1/responses`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "api-key": apiKey,
+      },
+      body: JSON.stringify({
+        agent_reference: agentReferencePayload,
+        input: question,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      return NextResponse.json(
+        {
+          answer: `Specialist agent ${selectedRef.name} error: ${errText}`,
+          agentName: `${selectedRef.name}:${selectedRef.version || "latest"}`,
+          citations: [],
+        },
+        { status: 200 }
+      );
+    }
+
+    const data = await res.json();
+    let rawText = data.output_text || "";
+    const citations: Array<{
+      index: number;
+      title: string;
+      docType: "pdf" | "portal" | "sql";
+      sourceLabel: string;
+      url?: string;
+      snippet: string;
+    }> = [];
+
+    if (Array.isArray(data.output)) {
+      for (const item of data.output) {
+        if (Array.isArray(item.content)) {
+          for (const block of item.content) {
+            if (!rawText && typeof block.text === "string") {
+              rawText += block.text;
+            }
+            if (Array.isArray(block.annotations)) {
+              block.annotations.forEach(
+                (
+                  ann: {
+                    title?: string;
+                    filename?: string;
+                    url?: string;
+                    snippet?: string;
+                    text?: string;
+                  },
+                  idx: number
+                ) => {
+                  citations.push({
+                    index: idx + 1,
+                    title:
+                      ann.title || ann.filename || `Source #${idx + 1}`,
+                    docType: ann.url?.startsWith("http") ? "portal" : "pdf",
+                    sourceLabel: "Foundry IQ",
+                    url: ann.url,
+                    snippet:
+                      ann.snippet ||
+                      ann.text ||
+                      "Verified excerpt from Foundry IQ.",
+                  });
+                }
+              );
+            }
+          }
+        }
+      }
+    }
+
+    const cleanText = rawText.replace(
+      /ã€[^ã€‘]+ã€‘|\[ref_id:\d+\]|\[doc\d+\]/g,
+      ""
+    );
+
+    return NextResponse.json({
+      answer: cleanText,
+      agentName: `${selectedRef.name}:${selectedRef.version || "latest"}`,
+      citations,
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      {
+        answer:
+          err instanceof Error ? err.message : "Specialist execution error",
+        citations: [],
+      },
+      { status: 200 }
+    );
+  }
+}
+
+===== FILE: application-code/app/api/stt/route.ts =====
+import { NextRequest, NextResponse } from "next/server";
+
+const LOCALE_MAP: Record<string, string> = {
+  "en-US": "en-US",
+  "ms-MY": "ms-MY",
+  "zh-CN": "zh-CN",
+  "ta-MY": "ta-IN",
+  mix: "en-US",
+};
+
+// Known Whisper silence / mouse-click hallucinations on near-silent clips
+const WHISPER_SILENCE_HALLUCINATIONS = new Set([
+  "bye",
+  "bye.",
+  "bye!",
+  "thank you",
+  "thank you.",
+  "thanks for watching.",
+  "you",
+  ".",
+]);
+
+/**
+ * Pure Microsoft Foundry / Azure Speech-to-Text endpoint.
+ * 1) Always calls Azure Speech Service REST API v1 first (does NOT hallucinate "Bye" on silence)
+ * 2) Falls back to Foundry Whisper deployment only if needed, filtering out silence hallucinations.
+ */
+export async function POST(req: NextRequest) {
+  try {
+    const speechKey = (
+      process.env.AZURE_SPEECH_KEY || process.env.FOUNDRY_API_KEY
+    )?.trim();
+    const foundryKey = process.env.FOUNDRY_API_KEY?.trim() || speechKey;
+    const speechRegion = (
+      process.env.AZURE_SPEECH_REGION || "swedencentral"
+    ).trim();
+
+    if (!speechKey) {
+      return NextResponse.json(
+        {
+          text: null,
+          error: "Missing AZURE_SPEECH_KEY / FOUNDRY_API_KEY in .env.local",
+        },
+        { status: 400 }
+      );
+    }
+
+    const formData = await req.formData();
+    const audioFile = formData.get("file");
+    const langParam = (formData.get("language") as string) || "mix";
+    const speechLocale = LOCALE_MAP[langParam] || "en-US";
+
+    if (!audioFile || !(audioFile instanceof Blob)) {
+      return NextResponse.json({ error: "No audio file" }, { status: 400 });
+    }
+
+    const audioBuffer = await audioFile.arrayBuffer();
+
+    // 1. Primary: Azure Speech Service REST API v1
+    const speechUrl = `https://${speechRegion}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${encodeURIComponent(
+      speechLocale
+    )}&format=simple`;
+
+    const res = await fetch(speechUrl, {
+      method: "POST",
+      headers: {
+        "Ocp-Apim-Subscription-Key": speechKey,
+        "Content-Type": "audio/wav; codecs=audio/pcm; samplerate=16000",
+        Accept: "application/json",
+      },
+      body: audioBuffer,
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const text = (data.DisplayText || data.Text || "").trim();
+      if (text) {
+        return NextResponse.json({
+          text,
+          provider: "azure-speech",
+          locale: speechLocale,
+        });
+      }
+      // If Azure Speech explicitly detected silence (InitialSilenceTimeout / NoMatch), return empty without calling Whisper
+      if (
+        data.RecognitionStatus === "InitialSilenceTimeout" ||
+        data.RecognitionStatus === "NoMatch" ||
+        data.RecognitionStatus === "BabbleTimeout"
+      ) {
+        return NextResponse.json({
+          text: null,
+          provider: "azure-speech",
+          status: data.RecognitionStatus,
+        });
+      }
+    }
+
+    // 2. Fallback: Foundry Whisper deployment (if Azure Speech endpoint was unreachable)
+    const rawOpenaiBase =
+      process.env.FOUNDRY_OPENAI_ENDPOINT ||
+      "https://isddemos-shared-foundry-swedencentral.openai.azure.com";
+    const openaiOrigin = rawOpenaiBase
+      .replace(/\/openai\/v1\/?$/, "")
+      .replace(/\/$/, "");
+    const whisperDeployment =
+      process.env.WHISPER_DEPLOYMENT_NAME?.trim() || "whisper";
+
+    if (foundryKey) {
+      const whisperForm = new FormData();
+      whisperForm.append(
+        "file",
+        new Blob([audioBuffer], { type: "audio/wav" }),
+        "speech.wav"
+      );
+
+      const whisperUrl = `${openaiOrigin}/openai/deployments/${whisperDeployment}/audio/transcriptions?api-version=2024-06-01`;
+      const wRes = await fetch(whisperUrl, {
+        method: "POST",
+        headers: {
+          "api-key": foundryKey,
+        },
+        body: whisperForm,
+      });
+
+      if (wRes.ok) {
+        const wData = await wRes.json();
+        const rawText = (wData.text || "").trim();
+        if (
+          rawText &&
+          !WHISPER_SILENCE_HALLUCINATIONS.has(rawText.toLowerCase())
+        ) {
+          return NextResponse.json({
+            text: rawText,
+            provider: "foundry-speech",
+          });
+        }
+      }
+    }
+
+    return NextResponse.json({
+      text: null,
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { text: null, error: err instanceof Error ? err.message : "STT error" },
+      { status: 500 }
+    );
+  }
+}
+
+===== FILE: application-code/app/api/tts/route.ts =====
+import { NextRequest, NextResponse } from "next/server";
+
+/**
+ * Pure Azure Speech Service Neural Text-to-Speech (TTS) endpoint.
+ * Uses Malaysian & Multilingual Neural Voices:
+ * - Bahasa Melayu: ms-MY-YasminNeural
+ * - Tamil (Malaysia): ta-MY-KaniNeural
+ * - Chinese: zh-CN-XiaoxiaoNeural
+ * - English / Mixed: en-US-AvaMultilingualNeural
+ */
+function pickNeuralVoice(text: string, language?: string): {
+  lang: string;
+  voice: string;
+} {
+  if (language === "zh-CN" || /[\u4e00-\u9fa5]/.test(text)) {
+    return { lang: "zh-CN", voice: "zh-CN-XiaoxiaoNeural" };
+  }
+  if (language === "ta-MY" || /[\u0B80-\u0BFF]/.test(text)) {
+    return { lang: "ta-MY", voice: "ta-MY-KaniNeural" };
+  }
+  const lower = text.toLowerCase();
+  const looksMalay =
+    language === "ms-MY" ||
+    /\b(adalah|untuk|dengan|yang|boleh|dalam|syarikat|permohonan|dana|geran|sila|anda)\b/.test(
+      lower
+    );
+  if (looksMalay) {
+    return { lang: "ms-MY", voice: "ms-MY-YasminNeural" };
+  }
+  return { lang: "en-US", voice: "en-US-AvaMultilingualNeural" };
+}
+
+function escapeXml(unsafe: string): string {
+  return unsafe
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const speechKey = (
+      process.env.AZURE_SPEECH_KEY || process.env.FOUNDRY_API_KEY
+    )?.trim();
+    const speechRegion = (
+      process.env.AZURE_SPEECH_REGION || "swedencentral"
+    ).trim();
+
+    if (!speechKey) {
+      return NextResponse.json(
+        { error: "Missing AZURE_SPEECH_KEY / FOUNDRY_API_KEY in .env.local" },
+        { status: 400 }
+      );
+    }
+
+    const body = await req.json();
+    const rawText: string = (body.text || "").trim();
+    const language: string = body.language || "mix";
+
+    if (!rawText) {
+      return NextResponse.json({ error: "Empty text" }, { status: 400 });
+    }
+
+    // Strip markdown formatting and citation brackets [1] for natural spoken audio
+    const cleanSpokenText = rawText
+      .replace(/\[\d+\]/g, "")
+      .replace(/```[\s\S]*?```/g, "")
+      .replace(/[#*_`|>-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 2200);
+
+    const { lang, voice } = pickNeuralVoice(cleanSpokenText, language);
+    const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${voice}">${escapeXml(
+      cleanSpokenText
+    )}</voice></speak>`;
+
+    const ttsUrl = `https://${speechRegion}.tts.speech.microsoft.com/cognitiveservices/v1`;
+
+    const res = await fetch(ttsUrl, {
+      method: "POST",
+      headers: {
+        "Ocp-Apim-Subscription-Key": speechKey,
+        "Content-Type": "application/ssml+xml",
+        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+        "User-Agent": "FoundryAgentShowcase",
+      },
+      body: ssml,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      return NextResponse.json(
+        {
+          error: `Azure Speech TTS (${res.status}): ${
+            errText || res.statusText
+          }`,
+        },
+        { status: res.status }
+      );
+    }
+
+    const audioBuffer = await res.arrayBuffer();
+    return new NextResponse(audioBuffer, {
+      status: 200,
+      headers: {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "TTS error" },
+      { status: 500 }
+    );
+  }
+}
+
+===== FILE: application-code/app/globals.css =====
+@import "tailwindcss";
+
+:root {
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f1f5f9;
+  --bg-pill: #ffffff;
+  --bg-glass: rgba(248, 250, 252, 0.85);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  --border-color: #e2e8f0;
+  --accent-primary: #3b82f6;
+  --accent-Soft: rgba(59, 130, 246, 0.1);
+  --shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+  --shadow-composer: 0 8px 30px rgba(15, 23, 42, 0.07);
+  --hero-glow: radial-gradient(
+    circle at 50% 45%,
+    rgba(59, 130, 246, 0.12) 0%,
+    rgba(99, 102, 241, 0.04) 35%,
+    transparent 65%
+  );
+}
+
+html.dark {
+  --bg-primary: #0d0e12;
+  --bg-secondary: #15171e;
+  --bg-tertiary: #1e2029;
+  --bg-pill: #1b1d24;
+  --bg-glass: rgba(13, 14, 18, 0.85);
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --border-color: #262936;
+  --accent-primary: #3b82f6;
+  --accent-Soft: rgba(59, 130, 246, 0.15);
+  --shadow-card: 0 4px 24px -2px rgba(0, 0, 0, 0.45);
+  --shadow-composer: 0 12px 36px -4px rgba(0, 0, 0, 0.65);
+  --hero-glow: radial-gradient(
+    circle at 50% 45%,
+    rgba(29, 78, 216, 0.22) 0%,
+    rgba(30, 58, 138, 0.08) 38%,
+    transparent 68%
+  );
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
+  overflow-x: hidden;
+}
+
+.hero-ambient-bg {
+  background-image: var(--hero-glow);
+}
+
+/* Smooth button feedback */
+.btn-interactive {
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background-color 0.2s ease,
+              border-color 0.2s ease,
+              opacity 0.2s ease;
+}
+.btn-interactive:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+/* Message entrance animation */
+@keyframes slideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up {
+  animation: slideUpFade 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Active agent pulsing ring */
+@keyframes agentPulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(59, 130, 246, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+
+.agent-active-pulse {
+  animation: agentPulseRing 1.8s infinite;
+}
+
+/* Gemini Live bottom aurora pill glow animation (matches phone screenshot) */
+@keyframes auroraShift {
+  0%, 100% {
+    transform: translateX(-10%) scaleY(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateX(10%) scaleY(1.18);
+    opacity: 1;
+  }
+}
+
+.gemini-aurora-wave {
+  background: radial-gradient(
+    ellipse 85% 70% at 55% 100%,
+    #ffffff 0%,
+    #93c5fd 28%,
+    #3b82f6 55%,
+    rgba(29, 78, 216, 0.2) 78%,
+    transparent 100%
+  );
+  filter: blur(5px);
+  animation: auroraShift 3.2s ease-in-out infinite;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+===== FILE: application-code/app/layout.tsx =====
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import { AntdRegistry } from "@ant-design/nextjs-registry";
+import "bootstrap-icons/font/bootstrap-icons.css";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "Foundry Agent Showcase | Multi-Agent AI Assistant",
+  description:
+    "Interactive Multi-Agent & Agentic AI Demo powered by Microsoft Foundry, Foundry IQ, Azure SQL, and Cosmos DB.",
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <body className="h-full flex flex-col overflow-hidden">
+        <AntdRegistry>{children}</AntdRegistry>
+      </body>
+    </html>
+  );
+}
+
+===== FILE: application-code/app/page.tsx =====
+"use client";
+
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import MessageBubble from "@/components/MessageBubble";
+import Composer from "@/components/Composer";
+import AgentLiveDrawer from "@/components/AgentLiveDrawer";
+import LiveVoiceDock from "@/components/LiveVoiceDock";
+import {
+  AgentId,
+  AgentActivityStep,
+  AppLanguage,
+  ChatMessage,
+  CitationItem,
+} from "@/lib/types";
+import {
+  LANGUAGE_OPTIONS,
+  SAMPLE_QUESTIONS,
+  streamChatResponse,
+} from "@/lib/api";
+
+export default function HomePage() {
+  const [isDark, setIsDark] = useState<boolean>(true);
+  const [language, setLanguage] = useState<AppLanguage>("mix");
+  const [liveVoiceOpen, setLiveVoiceOpen] = useState<boolean>(false);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [sessionId, setSessionId] = useState<string>("session-1");
+  const [input, setInput] = useState<string>("");
+  const [isStreaming, setIsStreaming] = useState<boolean>(false);
+  const [activeAgent, setActiveAgent] = useState<AgentId | null>(null);
+  const [latestSteps, setLatestSteps] = useState<AgentActivityStep[]>([]);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDark) {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+  }, [isDark]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length, isStreaming, liveVoiceOpen]);
+
+  // 1. User speech committed (keyed by Foundry item_id, placed before any currently streaming AI reply)
+  const handleLiveUserSpeech = useCallback(
+    (itemId: string, transcript: string) => {
+      const msgId = `live-user-${itemId}`;
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === msgId)) return prev;
+        const userMsg: ChatMessage = {
+          id: msgId,
+          role: "user",
+          content: transcript,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        };
+        // If the AI already started streaming its reply before the user's Whisper transcript arrived, insert user bubble right before that streaming AI bubble!
+        const lastIdx = prev.length - 1;
+        if (
+          lastIdx >= 0 &&
+          prev[lastIdx].role === "assistant" &&
+          prev[lastIdx].isStreaming
+        ) {
+          return [...prev.slice(0, lastIdx), userMsg, prev[lastIdx]];
+        }
+        return [...prev, userMsg];
+      });
+    },
+    []
+  );
+
+  // 2. Assistant transcript delta (creates the assistant bubble ONLY when actual words arrive, keyed by responseId)
+  const handleLiveAssistantDelta = useCallback(
+    (responseId: string, delta: string) => {
+      const msgId = `live-ai-${responseId}`;
+      setMessages((prev) => {
+        const exists = prev.some((m) => m.id === msgId);
+        if (!exists) {
+          const newAiMsg: ChatMessage = {
+            id: msgId,
+            role: "assistant",
+            content: delta,
+            timestamp: new Date().toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            activeAgent: "orchestrator",
+            agentSteps: [],
+            citations: [],
+            isStreaming: true,
+          };
+          return [...prev, newAiMsg];
+        }
+        return prev.map((m) =>
+          m.id === msgId ? { ...m, content: m.content + delta } : m
+        );
+      });
+    },
+    []
+  );
+
+  const handleLiveAssistantCitations = useCallback(
+    (responseId: string, citations: CitationItem[]) => {
+      const msgId = `live-ai-${responseId}`;
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msgId ? { ...m, citations } : m))
+      );
+    },
+    []
+  );
+
+  const handleLiveAssistantDone = useCallback((responseId?: string) => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        !responseId || m.id === `live-ai-${responseId}`
+          ? { ...m, isStreaming: false, activeAgent: null }
+          : m
+      )
+    );
+  }, []);
+
+  const handleLiveStepUpdate = useCallback((steps: AgentActivityStep[]) => {
+    setLatestSteps(steps);
+  }, []);
+
+  const handleSend = async (overrideText?: string) => {
+    const prompt = (overrideText ?? input).trim();
+    if (!prompt || isStreaming) return;
+
+    setInput("");
+
+    const userMsg: ChatMessage = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      content: prompt,
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    };
+
+    const assistantMsgId = `ai-${Date.now() + 1}`;
+    const initialAiMsg: ChatMessage = {
+      id: assistantMsgId,
+      role: "assistant",
+      content: "",
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      activeAgent: "orchestrator",
+      agentSteps: [],
+      citations: [],
+      suggestions: [],
+      isStreaming: true,
+    };
+
+    setMessages((prev) => [...prev, userMsg, initialAiMsg]);
+    setIsStreaming(true);
+    setActiveAgent("orchestrator");
+    setLatestSteps([]);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    await streamChatResponse(
+      prompt,
+      sessionId,
+      language,
+      {
+        onAgentActive: (ag) => {
+          setActiveAgent(ag);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId ? { ...m, activeAgent: ag } : m
+            )
+          );
+        },
+        onStepUpdate: (steps) => {
+          setLatestSteps(steps);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId ? { ...m, agentSteps: steps } : m
+            )
+          );
+        },
+        onTextDelta: (delta) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId
+                ? { ...m, content: m.content + delta }
+                : m
+            )
+          );
+        },
+        onCitations: (citations) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId ? { ...m, citations } : m
+            )
+          );
+        },
+        onSuggestions: (suggestions) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId ? { ...m, suggestions } : m
+            )
+          );
+        },
+        onDone: () => {
+          setIsStreaming(false);
+          setActiveAgent(null);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId
+                ? { ...m, isStreaming: false, activeAgent: null }
+                : m
+            )
+          );
+        },
+      },
+      controller.signal
+    );
+  };
+
+  const handleStop = () => {
+    abortRef.current?.abort();
+    setIsStreaming(false);
+    setActiveAgent(null);
+  };
+
+  const handleResetChat = () => {
+    if (isStreaming) handleStop();
+    setMessages([]);
+    setLatestSteps([]);
+    setSessionId(`session-${Date.now()}`);
+  };
+
+  const showStartScreen = messages.length === 0 && !liveVoiceOpen;
+
+  return (
+    <div className="flex h-screen w-screen overflow-hidden hero-ambient-bg">
+      {/* MAIN CHAT COLUMN */}
+      <div className="flex-1 flex flex-col min-w-0 h-full">
+        {/* Clean Minimal Top Bar with Language Selector */}
+        <header
+          style={{
+            backgroundColor: "var(--bg-glass)",
+            borderColor: "var(--border-color)",
+          }}
+          className="h-14 border-b backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0 z-20"
+        >
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white">
+              <i className="bi bi-stars text-xs" />
+            </div>
+            <span className="font-semibold text-sm">
+              Foundry Agent Showcase
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {!showStartScreen && (
+              <button
+                onClick={handleResetChat}
+                style={{
+                  backgroundColor: "var(--bg-tertiary)",
+                  color: "var(--text-secondary)",
+                }}
+                className="btn-interactive flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer"
+                title="Start a new chat"
+              >
+                <i className="bi bi-arrow-counterclockwise" />
+                <span className="hidden sm:inline">New Chat</span>
+              </button>
+            )}
+
+            {/* Header Language Selector (Mix, EN, BM, ä¸­æ–‡, à®¤à®®à®¿à®´à¯) */}
+            <div
+              style={{
+                backgroundColor: "var(--bg-tertiary)",
+                borderColor: "var(--border-color)",
+              }}
+              className="flex items-center p-1 rounded-xl border gap-0.5"
+            >
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const active = language === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    onClick={() => setLanguage(opt.code)}
+                    style={{
+                      backgroundColor: active
+                        ? "var(--accent-primary)"
+                        : "transparent",
+                      color: active ? "#ffffff" : "var(--text-secondary)",
+                    }}
+                    className="btn-interactive px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+                    title={opt.label}
+                  >
+                    {opt.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Light / Dark Mode Button */}
+            <button
+              onClick={() => setIsDark(!isDark)}
+              style={{
+                backgroundColor: "var(--bg-tertiary)",
+                color: "var(--text-primary)",
+              }}
+              className="btn-interactive w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"
+              title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              <i
+                className={`bi ${
+                  isDark
+                    ? "bi-sun-fill text-amber-400"
+                    : "bi-moon-stars-fill text-indigo-600"
+                } text-sm`}
+              />
+            </button>
+          </div>
+        </header>
+
+        {showStartScreen ? (
+          /* CENTERED GEMINI START SCREEN */
+          <main className="flex-1 flex flex-col items-center justify-center px-4 pb-10 select-none animate-slide-up">
+            <h1
+              style={{ color: "var(--text-primary)" }}
+              className="text-2xl sm:text-3xl font-normal tracking-tight mb-7 text-center"
+            >
+              Where should we start?
+            </h1>
+
+            {/* Centered Pill Composer */}
+            <div className="w-full max-w-2xl mb-7">
+              <Composer
+                input={input}
+                setInput={setInput}
+                onSend={(txt) => handleSend(txt)}
+                onStop={handleStop}
+                isStreaming={isStreaming}
+                onOpenLiveVoice={() => setLiveVoiceOpen(true)}
+                language={language}
+              />
+            </div>
+
+            {/* Minimalist Sample Prompt Rows below the Composer */}
+            <div className="w-full max-w-2xl space-y-1.5 px-2">
+              {SAMPLE_QUESTIONS.map((sq) => (
+                <button
+                  key={sq.id}
+                  onClick={() => handleSend(sq.prompt)}
+                  title={sq.prompt}
+                  style={{ color: "var(--text-secondary)" }}
+                  className="btn-interactive w-full flex items-start gap-3 px-4 py-2.5 rounded-xl text-left text-xs sm:text-sm hover:bg-slate-500/10 hover:text-blue-400 cursor-pointer"
+                >
+                  <i
+                    className={`bi ${sq.icon} text-sm opacity-75 shrink-0 mt-0.5`}
+                  />
+                  <span className="leading-relaxed">{sq.prompt}</span>
+                </button>
+              ))}
+            </div>
+          </main>
+        ) : (
+          /* UNIFIED CHAT INTERFACE (Used for BOTH text chat AND Real-Time Voice Live!) */
+          <>
+            <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
+              <div className="max-w-3xl mx-auto pt-2 pb-4">
+                {messages.length === 0 && liveVoiceOpen && (
+                  <div
+                    style={{ color: "var(--text-secondary)" }}
+                    className="py-12 text-center text-sm animate-slide-up"
+                  >
+                    Speak naturallyâ€”you can interrupt the agent midway while it
+                    is replying, and its live transcript will stream right here.
+                  </div>
+                )}
+                {messages.map((msg) => (
+                  <MessageBubble
+                    key={msg.id}
+                    message={msg}
+                    isDark={isDark}
+                    language={language}
+                    onSelectSuggestion={(text) => handleSend(text)}
+                  />
+                ))}
+                <div ref={chatEndRef} />
+              </div>
+            </main>
+
+            {liveVoiceOpen ? (
+              <LiveVoiceDock
+                language={language}
+                onUserSpeechCommitted={handleLiveUserSpeech}
+                onAssistantTranscriptDelta={handleLiveAssistantDelta}
+                onAssistantCitations={handleLiveAssistantCitations}
+                onAssistantTurnDone={handleLiveAssistantDone}
+                onAgentActiveChange={setActiveAgent}
+                onAgentStepUpdate={handleLiveStepUpdate}
+                onCloseLiveMode={() => setLiveVoiceOpen(false)}
+              />
+            ) : (
+              <div className="pb-4 pt-1">
+                <Composer
+                  input={input}
+                  setInput={setInput}
+                  onSend={(txt) => handleSend(txt)}
+                  onStop={handleStop}
+                  isStreaming={isStreaming}
+                  onOpenLiveVoice={() => setLiveVoiceOpen(true)}
+                  language={language}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* RIGHT PANEL: MULTI-AGENT LIVE VIEW */}
+      <AgentLiveDrawer
+        activeAgent={activeAgent}
+        recentSteps={latestSteps}
+        isDark={isDark}
+      />
+    </div>
+  );
+}
+
+===== FILE: application-code/components/AgentLiveDrawer.tsx =====
+"use client";
+
+import React from "react";
+import { AgentActivityStep, AgentId } from "@/lib/types";
+import { AGENTS } from "@/lib/api";
+
+interface AgentLiveDrawerProps {
+  activeAgent: AgentId | null;
+  recentSteps: AgentActivityStep[];
+  isDark: boolean;
+}
+
+export default function AgentLiveDrawer({
+  activeAgent,
+  recentSteps,
+  isDark,
+}: AgentLiveDrawerProps) {
+  const specialistIds: AgentId[] = ["knowledge", "advisor", "navigator"];
+  const orch = AGENTS.orchestrator;
+  const isOrchWorking = activeAgent === "orchestrator";
+  const orchStep = recentSteps.find((s) => s.agentId === "orchestrator");
+
+  return (
+    <aside
+      style={{
+        backgroundColor: "var(--bg-secondary)",
+        borderColor: "var(--border-color)",
+      }}
+      className="hidden lg:flex w-80 xl:w-88 border-l flex-col h-full shrink-0 select-none"
+    >
+      {/* Clean Header */}
+      <div
+        style={{ borderColor: "var(--border-color)" }}
+        className="flex items-center justify-between px-5 py-4 border-b"
+      >
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`w-2.5 h-2.5 rounded-full ${
+              activeAgent ? "bg-indigo-500 animate-ping" : "bg-emerald-500"
+            }`}
+          />
+          <div>
+            <h2 className="font-semibold text-xs uppercase tracking-wider">
+              Multi-Agent Live View
+            </h2>
+            <p style={{ color: "var(--text-muted)" }} className="text-[11px]">
+              {activeAgent
+                ? `${AGENTS[activeAgent].shortName} working nowâ€¦`
+                : "Microsoft Foundry Orchestration"}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Live Topology Diagram */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        {/* 1. ORCHESTRATOR NODE */}
+        <div
+          style={{
+            backgroundColor: isOrchWorking
+              ? isDark
+                ? orch.bgDark
+                : orch.bgLight
+              : "var(--bg-tertiary)",
+            borderColor: isOrchWorking
+              ? orch.color
+              : orchStep
+              ? "#6366f1"
+              : "var(--border-color)",
+          }}
+          className={`p-3.5 rounded-2xl border transition-all ${
+            isOrchWorking ? "agent-active-pulse border-2" : ""
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div
+                style={{ backgroundColor: orch.color }}
+                className="w-7 h-7 rounded-lg text-white flex items-center justify-center"
+              >
+                <i className={`bi ${orch.icon} text-xs`} />
+              </div>
+              <div>
+                <div className="text-xs font-semibold">{orch.shortName}</div>
+                <div
+                  style={{ color: "var(--text-muted)" }}
+                  className="text-[10px]"
+                >
+                  Router Â· {orch.model}
+                </div>
+              </div>
+            </div>
+            {isOrchWorking ? (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white animate-pulse">
+                Working
+              </span>
+            ) : orchStep ? (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-500">
+                âœ“ Routed
+              </span>
+            ) : (
+              <span
+                style={{ color: "var(--text-muted)" }}
+                className="text-[10px]"
+              >
+                Ready
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Connector Line */}
+        <div className="flex flex-col items-center -my-1">
+          <div
+            className={`w-0.5 h-4 ${
+              activeAgent ? "bg-indigo-500 animate-pulse" : "bg-slate-500/25"
+            }`}
+          />
+        </div>
+
+        {/* 2. THE 3 SPECIALIST AGENTS */}
+        <div className="space-y-2.5">
+          {specialistIds.map((id) => {
+            const ag = AGENTS[id];
+            const isWorking = activeAgent === id;
+            const step = recentSteps.find((s) => s.agentId === id);
+
+            return (
+              <div
+                key={id}
+                style={{
+                  backgroundColor: isWorking
+                    ? isDark
+                      ? ag.bgDark
+                      : ag.bgLight
+                    : "var(--bg-tertiary)",
+                  borderColor: isWorking
+                    ? ag.color
+                    : step
+                    ? ag.color
+                    : "var(--border-color)",
+                }}
+                className={`p-3.5 rounded-2xl border transition-all ${
+                  isWorking ? "agent-active-pulse border-2 scale-[1.01]" : ""
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      style={{ backgroundColor: ag.color }}
+                      className="w-7 h-7 rounded-lg text-white flex items-center justify-center shrink-0"
+                    >
+                      <i className={`bi ${ag.icon} text-xs`} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold truncate">
+                        {ag.shortName}
+                      </div>
+                      <div
+                        style={{ color: "var(--text-muted)" }}
+                        className="text-[10px] truncate"
+                      >
+                        {ag.dataSource}
+                      </div>
+                    </div>
+                  </div>
+
+                  {isWorking ? (
+                    <span
+                      style={{ backgroundColor: ag.color }}
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold text-white animate-pulse shrink-0"
+                    >
+                      Working
+                    </span>
+                  ) : step ? (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-500 shrink-0">
+                      âœ“ Active
+                    </span>
+                  ) : (
+                    <span
+                      style={{ color: "var(--text-muted)" }}
+                      className="text-[10px] shrink-0"
+                    >
+                      Idle
+                    </span>
+                  )}
+                </div>
+
+                {step && (
+                  <p
+                    style={{ color: "var(--text-secondary)" }}
+                    className="mt-2 pt-2 border-t border-slate-500/10 text-[11px] leading-snug"
+                  >
+                    {step.action}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+===== FILE: application-code/components/Composer.tsx =====
+"use client";
+
+import React, { useState, useRef, useEffect } from "react";
+import { AppLanguage } from "@/lib/types";
+import { LANGUAGE_OPTIONS, transcribeAudioBlob } from "@/lib/api";
+
+interface ComposerProps {
+  input: string;
+  setInput: React.Dispatch<React.SetStateAction<string>>;
+  onSend: (text?: string) => void;
+  onStop: () => void;
+  isStreaming: boolean;
+  onOpenLiveVoice: () => void;
+  language: AppLanguage;
+}
+
+const TICK_COUNT = 54;
+
+/**
+ * Converts a recorded browser audio Blob into 16kHz mono PCM WAV for Azure Speech / Foundry STT
+ */
+async function convertBlobTo16kWav(blob: Blob): Promise<Blob> {
+  const arrayBuffer = await blob.arrayBuffer();
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext })
+      .webkitAudioContext;
+  const decodeCtx = new AudioCtx();
+  const decoded = await decodeCtx.decodeAudioData(arrayBuffer);
+  await decodeCtx.close().catch(() => { });
+
+  const targetRate = 16000;
+  const frameCount = Math.max(1, Math.ceil(decoded.duration * targetRate));
+  const offlineCtx = new OfflineAudioContext(1, frameCount, targetRate);
+  const src = offlineCtx.createBufferSource();
+  src.buffer = decoded;
+  src.connect(offlineCtx.destination);
+  src.start(0);
+  const rendered = await offlineCtx.startRendering();
+  const samples = rendered.getChannelData(0);
+
+  const wavBuffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(wavBuffer);
+
+  const writeStr = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // Mono
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, samples.length * 2, true);
+
+  let offset = 44;
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    offset += 2;
+  }
+
+  return new Blob([wavBuffer], { type: "audio/wav" });
+}
+
+export default function Composer({
+  input,
+  setInput,
+  onSend,
+  onStop,
+  isStreaming,
+  onOpenLiveVoice,
+  language,
+}: ComposerProps) {
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
+  const [waveBars, setWaveBars] = useState<number[]>(
+    Array(TICK_COUNT).fill(4)
+  );
+
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const animFrameRef = useRef<number | null>(null);
+  const sendAfterStopRef = useRef<boolean>(false);
+
+  const activeLangOption =
+    LANGUAGE_OPTIONS.find((l) => l.code === language) || LANGUAGE_OPTIONS[0];
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+}, [input, isRecording]);
+
+const stopAudioVisualizer = () => {
+  if (animFrameRef.current) {
+    cancelAnimationFrame(animFrameRef.current);
+    animFrameRef.current = null;
+  }
+  if (audioContextRef.current) {
+    audioContextRef.current.close().catch(() => { });
+    audioContextRef.current = null;
+  }
+  if (streamRef.current) {
+    streamRef.current.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }
+  setWaveBars(Array(TICK_COUNT).fill(4));
+};
+
+/**
+ * 100% Pure Foundry / Azure Speech-to-Text recording (NO browser SpeechRecognition mock!)
+ */
+const startDictation = async () => {
+  setMicError(null);
+  sendAfterStopRef.current = false;
+
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.mediaDevices?.getUserMedia
+  ) {
+    setMicError(
+      "Microphone API requires HTTPS or localhost in your browser."
+    );
+    return;
+  }
+
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    streamRef.current = stream;
+  } catch (err: unknown) {
+    const msg =
+      err instanceof Error ? err.message : "Microphone permission denied";
+    setMicError(
+      `Microphone access blocked (${msg}). Allow microphone in browser Site Settings.`
+    );
+    return;
+  }
+
+  setIsRecording(true);
+
+  // 1. Live Web Audio API visualizer for the minimalist dotted waveform
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    const audioCtx = new AudioCtx();
+    const source = audioCtx.createMediaStreamSource(stream);
+    const analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 128;
+    source.connect(analyser);
+    audioContextRef.current = audioCtx;
+
+    const dataArray = new Uint8Array(analyser.frequencyBinCount);
+    const updateWaveform = () => {
+      analyser.getByteFrequencyData(dataArray);
+      const nextBars: number[] = [];
+      for (let i = 0; i < TICK_COUNT; i++) {
+        const distFromCenter = Math.abs(i - TICK_COUNT / 2);
+        const binIndex = Math.min(
+          dataArray.length - 1,
+          Math.floor((distFromCenter / (TICK_COUNT / 2)) * 28)
+        );
+        const val = dataArray[binIndex] || 0;
+        const height = Math.max(
+          3,
+          Math.min(18, Math.round((val / 255) * 18))
+        );
+        nextBars.push(height);
+      }
+      setWaveBars(nextBars);
+      animFrameRef.current = requestAnimationFrame(updateWaveform);
+    };
+    animFrameRef.current = requestAnimationFrame(updateWaveform);
+  } catch {
+    // Visualizer optional
+  }
+
+  // 2. Record raw audio -> convert to 16kHz PCM WAV -> send ONLY to /api/stt (Azure Speech / Foundry)
+  try {
+    const recorder = new MediaRecorder(stream);
+    chunksRef.current = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunksRef.current.push(e.data);
+    };
+    recorder.onstop = async () => {
+      stopAudioVisualizer();
+      const shouldSend = sendAfterStopRef.current;
+      sendAfterStopRef.current = false;
+
+      if (chunksRef.current.length === 0) return;
+
+            setIsTranscribing(true);
+        try {
+              const rawBlob = new Blob(chunksRef.current, {
+                type: recorder.mimeType || "audio/webm",
+              });
+              const wavBlob = await convertBlobTo16kWav(rawBlob);
+              const result = await transcribeAudioBlob(wavBlob, language);
+
+              if(result.text) {
+                const cleanTranscript = result.text.trim();
+          setInput((prev) => {
+            const merged = prev
+              ? `${prev.trim()} ${cleanTranscript}`
+              : cleanTranscript;
+            if (shouldSend) {
+              setTimeout(() => onSend(merged), 0);
+            }
+            return shouldSend ? "" : merged;
+          });
+        } else if (result.error) {
+          setMicError(result.error);
+        }
+      } catch (err: unknown) {
+        setMicError(
+          err instanceof Error ? err.message : "Audio transcription failed"
+        );
+      } finally {
+        setIsTranscribing(false);
+      }
+    };
+    mediaRecorderRef.current = recorder;
+    recorder.start();
+  } catch (err: unknown) {
+    setIsRecording(false);
+    stopAudioVisualizer();
+    setMicError(
+      err instanceof Error ? err.message : "Could not start audio recorder"
+    );
+  }
+};
+
+const stopDictation = (andSend = false) => {
+  sendAfterStopRef.current = andSend;
+
+  if (
+    mediaRecorderRef.current &&
+    mediaRecorderRef.current.state !== "inactive"
+  ) {
+    mediaRecorderRef.current.stop();
+    mediaRecorderRef.current = null;
+  } else {
+    stopAudioVisualizer();
+  }
+
+  setIsRecording(false);
+};
+
+const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    if (isRecording) {
+      stopDictation(true);
+      return;
+    }
+      if (input.trim() && !isStreaming) {
+        onSend(input.trim());
+      }
+    }
+  };
+
+  return (
+    <div className="w-full max-w-2xl mx-auto px-3 sm:px-4">
+      <div
+        style={{
+          backgroundColor: "var(--bg-pill)",
+          borderColor: "var(--border-color)",
+          boxShadow: "var(--shadow-composer)",
+        }}
+        className="rounded-full border px-4 py-2 flex items-center gap-3 transition-all"
+      >
+        {isRecording ? (
+          /* MINIMALIST GEMINI MICROPHONE WAVEFORM VIEW */
+          <>
+            <div className="flex-1 flex flex-col items-center justify-center py-1.5 overflow-hidden">
+              <div className="flex items-center justify-center gap-[3px] h-5 w-full max-w-md">
+                {waveBars.map((h, idx) => (
+                  <span
+                    key={idx}
+                    style={{
+                      height: `${h}px`,
+                      backgroundColor:
+                        h > 5 ? "var(--text-primary)" : "var(--text-muted)",
+                    }}
+                    className="w-[2px] rounded-full transition-all duration-75"
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Stop Recording Square Button (transcribes via Foundry/Azure Speech into input box) */}
+            <button
+              type="button"
+              onClick={() => stopDictation(false)}
+              style={{
+                backgroundColor: "var(--bg-tertiary)",
+                color: "var(--text-primary)",
+              }}
+              className="btn-interactive w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer hover:opacity-85"
+              title="Stop recording and transcribe to text box"
+            >
+              <i className="bi bi-stop-fill text-sm" />
+            </button>
+
+            {/* Blue Up-Arrow Send Button (transcribes & sends immediately) */}
+            <button
+              type="button"
+              onClick={() => stopDictation(true)}
+              className="btn-interactive w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shrink-0 shadow-sm cursor-pointer"
+              title="Transcribe and send immediately"
+            >
+              <i className="bi bi-arrow-up text-sm font-bold" />
+            </button>
+          </>
+        ) : (
+          /* DEFAULT TEXT + MIC + LIVE INPUT BAR */
+          <>
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                isTranscribing
+                    ? "Transcribing audio with Microsoft Foundry Speechâ€¦"
+                    : "Ask anythingâ€¦"
+              }
+              style={{ color: "var(--text-primary)" }}
+              className="flex-1 bg-transparent resize-none outline-none text-sm leading-relaxed py-1.5 px-1 max-h-28 placeholder:text-slate-500"
+            />
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Mic Button */}
+              <button
+                type="button"
+                disabled={isTranscribing}
+                onClick={startDictation}
+                style={{
+                  backgroundColor: "var(--bg-tertiary)",
+                  color: "var(--text-secondary)",
+                }}
+                className="btn-interactive w-9 h-9 rounded-full flex items-center justify-center hover:text-blue-400 cursor-pointer disabled:opacity-50"
+                title={`Voice input via Azure Speech (${activeLangOption.label})`}
+              >
+                <i
+                  className={`bi ${isTranscribing ? "bi-hourglass-split animate-spin" : "bi-mic"
+                    } text-sm`}
+                />
+              </button>
+
+              {/* Send or Stop Button */}
+              {isStreaming ? (
+                <button
+                  type="button"
+                  onClick={onStop}
+                  className="btn-interactive w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer"
+                  title="Stop generating"
+                >
+                  <i className="bi bi-stop-fill text-sm" />
+                </button>
+              ): input.trim() ? (
+              <button
+                type="button"
+                onClick={() => onSend(input.trim())}
+                className="btn-interactive w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-sm cursor-pointer"
+                title="Send message"
+              >
+                <i className="bi bi-arrow-up text-sm font-bold" />
+              </button>
+              ) : null}
+
+              {/* Live Voice Button */}
+              <button
+                type="button"
+                onClick={onOpenLiveVoice}
+                style={{
+                  backgroundColor: "var(--bg-tertiary)",
+                  color: "var(--text-primary)",
+                }}
+                className="btn-interactive w-9 h-9 rounded-full flex items-center justify-center hover:bg-blue-600 hover:text-white cursor-pointer"
+                title="Live Voice AI"
+              >
+                <i className="bi bi-soundwave text-sm" />
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {micError && (
+        <div className="mt-2 px-3 flex items-center justify-center gap-2 text-xs text-rose-400">
+          <i className="bi bi-exclamation-circle" />
+          <span>{micError}</span>
+          <button
+            type="button"
+            onClick={() => setMicError(null)}
+            className="underline opacity-80 hover:opacity-100 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+===== FILE: application-code/components/LiveVoiceDock.tsx =====
+"use client";
+
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import {
+  AgentActivityStep,
+  AgentId,
+  AppLanguage,
+  CitationItem,
+} from "@/lib/types";
+
+interface LiveVoiceDockProps {
+  language: AppLanguage;
+  onUserSpeechCommitted: (itemId: string, transcript: string) => void;
+  onAssistantTranscriptDelta: (responseId: string, delta: string) => void;
+  onAssistantCitations: (responseId: string, citations: CitationItem[]) => void;
+  onAssistantTurnDone: (responseId?: string) => void;
+  onAgentActiveChange: (agentId: AgentId | null) => void;
+  onAgentStepUpdate: (steps: AgentActivityStep[]) => void;
+  onCloseLiveMode: () => void;
+}
+
+/**
+ * Downsamples Float32 Web Audio buffer to 24kHz Int16 PCM base64 string for Foundry Voice Live WebSocket
+ */
+function float32ToPcm16Base64(
+  input: Float32Array,
+  inputSampleRate: number,
+  targetSampleRate = 24000
+): string {
+  const ratio = inputSampleRate / targetSampleRate;
+  const newLength = Math.max(1, Math.round(input.length / ratio));
+  const pcm16 = new Int16Array(newLength);
+
+  for (let i = 0; i < newLength; i++) {
+    const srcIdx = Math.min(input.length - 1, Math.floor(i * ratio));
+    const s = Math.max(-1, Math.min(1, input[srcIdx]));
+    pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+
+  const bytes = new Uint8Array(pcm16.buffer);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Decodes base64 PCM16 (24kHz mono) from Foundry Voice Live into a Float32Array for Web Audio playback
+ */
+function base64Pcm16ToFloat32(base64: string): Float32Array {
+  const binary = atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const int16 = new Int16Array(bytes.buffer);
+  const float32 = new Float32Array(int16.length);
+  for (let i = 0; i < int16.length; i++) {
+    float32[i] = int16[i] / 32768.0;
+  }
+  return float32;
+}
+
+export default function LiveVoiceDock({
+  language,
+  onUserSpeechCommitted,
+  onAssistantTranscriptDelta,
+  onAssistantCitations,
+  onAssistantTurnDone,
+  onAgentActiveChange,
+  onAgentStepUpdate,
+  onCloseLiveMode,
+}: LiveVoiceDockProps) {
+  const [connState, setConnState] = useState<
+    "connecting" | "listening" | "thinking" | "speaking" | "error"
+  >("connecting");
+  const [isMuted, setIsMuted] = useState(false);
+  const [liveCaption, setLiveCaption] = useState(
+    "Connecting to Foundry Voice Liveâ€¦"
+  );
+  const [audioLevel, setAudioLevel] = useState(0.25);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const activeSourcesRef = useRef<AudioBufferSourceNode[]>([]);
+  const nextPlayTimeRef = useRef<number>(0);
+  const isMutedRef = useRef<boolean>(false);
+  const languageRef = useRef<AppLanguage>(language);
+  const stepsRef = useRef<AgentActivityStep[]>([]);
+  const seenUserItemsRef = useRef<Set<string>>(new Set());
+  const pendingCitationsRef = useRef<CitationItem[]>([]);
+  const activeResponseIdRef = useRef<string>("resp-default");
+
+  // Keep latest callbacks in refs so the WebSocket effect NEVER re-mounts when parent state updates!
+  const callbacksRef = useRef({
+    onUserSpeechCommitted,
+    onAssistantTranscriptDelta,
+    onAssistantCitations,
+    onAssistantTurnDone,
+    onAgentActiveChange,
+    onAgentStepUpdate,
+  });
+
+  useEffect(() => {
+    callbacksRef.current = {
+      onUserSpeechCommitted,
+      onAssistantTranscriptDelta,
+      onAssistantCitations,
+      onAssistantTurnDone,
+      onAgentActiveChange,
+      onAgentStepUpdate,
+    };
+  });
+
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
+
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
+  const flushPlaybackQueue = useCallback(() => {
+    for (const src of activeSourcesRef.current) {
+      try {
+        src.stop();
+        src.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    activeSourcesRef.current = [];
+    if (audioCtxRef.current) {
+      nextPlayTimeRef.current = audioCtxRef.current.currentTime;
+    }
+  }, []);
+
+  const playPcm16Delta = useCallback((base64Delta: string) => {
+    const ctx = audioCtxRef.current;
+    if (!ctx) return;
+
+    const floatSamples = base64Pcm16ToFloat32(base64Delta);
+    if (floatSamples.length === 0) return;
+
+    const audioBuffer = ctx.createBuffer(1, floatSamples.length, 24000);
+    audioBuffer.getChannelData(0).set(floatSamples);
+
+    const source = ctx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(ctx.destination);
+
+    const now = ctx.currentTime;
+    const startAt = Math.max(now + 0.01, nextPlayTimeRef.current);
+    source.start(startAt);
+    nextPlayTimeRef.current = startAt + audioBuffer.duration;
+
+    activeSourcesRef.current.push(source);
+    source.onended = () => {
+      activeSourcesRef.current = activeSourcesRef.current.filter(
+        (s) => s !== source
+      );
+      if (activeSourcesRef.current.length === 0) {
+        setConnState("listening");
+      }
+    };
+  }, []);
+
+  // Single mount-only effect with strict local `cancelled` guard so React StrictMode never opens 2 WebSockets!
+  useEffect(() => {
+    let cancelled = false;
+    let localWs: WebSocket | null = null;
+    let localStream: MediaStream | null = null;
+    let localAudioCtx: AudioContext | null = null;
+    let localProcessor: ScriptProcessorNode | null = null;
+
+    const pushStep = (step: AgentActivityStep) => {
+      const list = [...stepsRef.current];
+      const idx = list.findIndex((s) => s.id === step.id);
+      if (idx >= 0) list[idx] = step;
+      else list.push(step);
+      stepsRef.current = list;
+      callbacksRef.current.onAgentStepUpdate(list);
+    };
+
+    const cleanupLocal = () => {
+      cancelled = true;
+      flushPlaybackQueue();
+
+      if (localProcessor) {
+        try {
+          localProcessor.disconnect();
+        } catch {
+          // ignore
+        }
+        localProcessor = null;
+      }
+      if (localStream) {
+        localStream.getTracks().forEach((t) => t.stop());
+        localStream = null;
+      }
+      if (localWs) {
+        try {
+          localWs.onopen = null;
+          localWs.onmessage = null;
+          localWs.onerror = null;
+          localWs.onclose = null;
+          localWs.close();
+        } catch {
+          // ignore
+        }
+        localWs = null;
+      }
+      if (localAudioCtx) {
+        localAudioCtx.close().catch(() => {});
+        localAudioCtx = null;
+      }
+      wsRef.current = null;
+      micStreamRef.current = null;
+      audioCtxRef.current = null;
+      processorRef.current = null;
+      callbacksRef.current.onAgentActiveChange(null);
+    };
+
+    const initRealtimeVoice = async () => {
+      try {
+        const cfgRes = await fetch("/api/live-session");
+        const cfg = await cfgRes.json();
+        if (cancelled) return;
+
+        if (!cfgRes.ok || cfg.error) {
+          setConnState("error");
+          setLiveCaption(cfg.error || "Could not initialize Voice Live");
+          return;
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        localStream = stream;
+        micStreamRef.current = stream;
+
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
+        const audioCtx = new AudioCtx();
+        localAudioCtx = audioCtx;
+        audioCtxRef.current = audioCtx;
+        nextPlayTimeRef.current = audioCtx.currentTime;
+
+        const connectSocket = (useFallback = false) => {
+          if (cancelled) return;
+          const targetUrl = useFallback
+            ? cfg.openaiRealtimeWsUrl
+            : cfg.voiceLiveWsUrl;
+
+          const ws = new WebSocket(targetUrl);
+          localWs = ws;
+          wsRef.current = ws;
+
+          ws.onopen = () => {
+            if (cancelled) {
+              ws.close();
+              return;
+            }
+            setConnState("listening");
+            setLiveCaption("Listeningâ€¦ speak naturally (interrupt anytime)");
+            callbacksRef.current.onAgentActiveChange("orchestrator");
+
+            const currentLang = languageRef.current;
+            const langHint =
+              currentLang === "ms-MY"
+                ? "Always converse in Bahasa Melayu."
+                : currentLang === "zh-CN"
+                ? "è¯·å§‹ç»ˆä½¿ç”¨ä¸­æ–‡äº¤æµã€‚"
+                : currentLang === "ta-MY"
+                ? "à®Žà®ªà¯à®ªà¯‹à®¤à¯à®®à¯ à®¤à®®à®¿à®´à®¿à®²à¯ à®‰à®°à¯ˆà®¯à®¾à®Ÿà¯à®™à¯à®•à®³à¯."
+                : currentLang === "en-US"
+                ? "Always converse in English."
+                : "Match the user's spoken language naturally (Bahasa Melayu, English, Chinese, Tamil, or mixed language).";
+
+            const sessionUpdate = {
+              type: "session.update",
+              session: {
+                modalities: ["text", "audio"],
+                instructions: `${cfg.instructions}\nLanguage preference: ${langHint}`,
+                voice: useFallback
+                  ? "alloy"
+                  : {
+                      name: cfg.dragonVoice || "en-US-Ava:DragonHDLatestNeural",
+                      type: "azure-standard",
+                    },
+                input_audio_format: "pcm16",
+                output_audio_format: "pcm16",
+                input_audio_transcription: {
+                  model: "whisper-1",
+                },
+                turn_detection: {
+                  type: "server_vad",
+                  threshold: 0.55,
+                  prefix_padding_ms: 300,
+                  silence_duration_ms: 650,
+                  create_response: true,
+                },
+                tools: [
+                  {
+                    type: "function",
+                    name: "consult_specialist_agent",
+                    description:
+                      "Consults one of the 3 Foundry specialist agents (knowledge, advisor, or navigator) for grounded answers.",
+                    parameters: {
+                      type: "object",
+                      properties: {
+                        target: {
+                          type: "string",
+                          enum: ["knowledge", "advisor", "navigator"],
+                          description:
+                            "knowledge = PDFs/guidelines; advisor = grant eligibility & SQL rules; navigator = agency websites & portals",
+                        },
+                        question: {
+                          type: "string",
+                          description:
+                            "Specific question to ask the specialist agent",
+                        },
+                      },
+                      required: ["target", "question"],
+                    },
+                  },
+                ],
+                tool_choice: "auto",
+              },
+            };
+
+            ws.send(JSON.stringify(sessionUpdate));
+
+            const micSource = audioCtx.createMediaStreamSource(stream);
+            const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+            localProcessor = processor;
+            processorRef.current = processor;
+
+            processor.onaudioprocess = (e) => {
+              if (
+                cancelled ||
+                isMutedRef.current ||
+                ws.readyState !== WebSocket.OPEN
+              ) {
+                return;
+              }
+              const inputSamples = e.inputBuffer.getChannelData(0);
+
+              let sumSq = 0;
+              for (let i = 0; i < inputSamples.length; i += 4) {
+                sumSq += inputSamples[i] * inputSamples[i];
+              }
+              const rms = Math.sqrt(sumSq / (inputSamples.length / 4));
+              setAudioLevel(Math.min(1, 0.22 + rms * 4.2));
+
+              const b64 = float32ToPcm16Base64(
+                inputSamples,
+                audioCtx.sampleRate,
+                24000
+              );
+              ws.send(
+                JSON.stringify({
+                  type: "input_audio_buffer.append",
+                  audio: b64,
+                })
+              );
+            };
+
+            micSource.connect(processor);
+            processor.connect(audioCtx.destination);
+          };
+
+          ws.onmessage = async (evt) => {
+            if (cancelled) return;
+            let msg: Record<string, unknown>;
+            try {
+              msg = JSON.parse(evt.data);
+            } catch {
+              return;
+            }
+
+            const eventType = msg.type as string;
+
+            // Track active response ID so each assistant turn goes into its own distinct chat bubble
+            if (eventType === "response.created") {
+              const respObj = msg.response as
+                | { id?: string }
+                | undefined;
+              if (respObj?.id) {
+                activeResponseIdRef.current = respObj.id;
+              }
+            }
+
+            // 1. REAL-TIME BARGE-IN: User started speaking -> immediately stop AI audio mid-sentence!
+            else if (eventType === "input_audio_buffer.speech_started") {
+              flushPlaybackQueue();
+              callbacksRef.current.onAssistantTurnDone(
+                activeResponseIdRef.current
+              );
+              setConnState("listening");
+              setLiveCaption("Listeningâ€¦");
+              callbacksRef.current.onAgentActiveChange("orchestrator");
+            }
+
+            // 2. User stopped speaking
+            else if (eventType === "input_audio_buffer.speech_stopped") {
+              setConnState("thinking");
+              setLiveCaption("Thinkingâ€¦");
+            }
+
+            // 3. User speech transcription completed -> deduplicate by item_id & add user bubble
+            else if (
+              eventType ===
+              "conversation.item.input_audio_transcription.completed"
+            ) {
+              const itemId =
+                (msg.item_id as string) || `item-${Date.now()}`;
+              const transcript = ((msg.transcript as string) || "").trim();
+              if (transcript && !seenUserItemsRef.current.has(itemId)) {
+                seenUserItemsRef.current.add(itemId);
+                setLiveCaption(transcript);
+                callbacksRef.current.onUserSpeechCommitted(
+                  itemId,
+                  transcript
+                );
+              }
+            }
+
+            // 4. Streaming AI Voice Audio Delta -> play immediately (do NOT create an empty text bubble yet!)
+            else if (
+              eventType === "response.audio.delta" ||
+              eventType === "response.output_audio.delta"
+            ) {
+              const b64Audio = (msg.delta as string) || "";
+              if (b64Audio) {
+                setConnState("speaking");
+                playPcm16Delta(b64Audio);
+              }
+            }
+
+            // 5. Streaming AI Audio Transcript Delta -> creates/updates the bubble ONLY when real words arrive!
+            else if (
+              eventType === "response.audio_transcript.delta" ||
+              eventType === "response.output_audio_transcript.delta"
+            ) {
+              const deltaText = (msg.delta as string) || "";
+              const respId =
+                (msg.response_id as string) ||
+                activeResponseIdRef.current;
+              if (deltaText) {
+                callbacksRef.current.onAssistantTranscriptDelta(
+                  respId,
+                  deltaText
+                );
+                if (pendingCitationsRef.current.length > 0) {
+                  callbacksRef.current.onAssistantCitations(
+                    respId,
+                    pendingCitationsRef.current
+                  );
+                  pendingCitationsRef.current = [];
+                }
+              }
+            }
+
+            // 6. Specialist Agent Function Tool Call -> light up Multi-Agent Live View & run specialist!
+            else if (
+              eventType === "response.function_call_arguments.done"
+            ) {
+              const fnName = msg.name as string;
+              const callId = msg.call_id as string;
+              if (fnName === "consult_specialist_agent") {
+                let args: {
+                  target?: "knowledge" | "advisor" | "navigator";
+                  question?: string;
+                } = {};
+                try {
+                  args = JSON.parse((msg.arguments as string) || "{}");
+                } catch {
+                  args = { target: "knowledge", question: "" };
+                }
+
+                const targetId = args.target || "knowledge";
+                const question = args.question || "";
+                const t0 = Date.now();
+
+                callbacksRef.current.onAgentActiveChange(targetId);
+                setLiveCaption(`Consulting ${targetId} specialist agentâ€¦`);
+                pushStep({
+                  id: `live-step-${targetId}-${t0}`,
+                  agentId: targetId,
+                  action: `Live Voice asked: "${question}"`,
+                  status: "working",
+                });
+
+                const toolRes = await fetch("/api/live-session", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ target: targetId, question }),
+                });
+                const toolData = await toolRes.json();
+                if (cancelled) return;
+
+                pushStep({
+                  id: `live-step-${targetId}-${t0}`,
+                  agentId: targetId,
+                  action: `Replied to Voice Live Orchestrator (${
+                    toolData.agentName || targetId
+                  })`,
+                  status: "done",
+                  durationMs: Date.now() - t0,
+                });
+
+                if (
+                  Array.isArray(toolData.citations) &&
+                  toolData.citations.length > 0
+                ) {
+                  pendingCitationsRef.current = toolData.citations;
+                }
+
+                callbacksRef.current.onAgentActiveChange("orchestrator");
+
+                if (ws.readyState === WebSocket.OPEN) {
+                  ws.send(
+                    JSON.stringify({
+                      type: "conversation.item.create",
+                      item: {
+                        type: "function_call_output",
+                        call_id: callId,
+                        output: JSON.stringify({
+                          answer: toolData.answer || "",
+                        }),
+                      },
+                    })
+                  );
+                  ws.send(JSON.stringify({ type: "response.create" }));
+                }
+              }
+            }
+
+            // 7. Response turn finished
+            else if (eventType === "response.done") {
+              const respObj = msg.response as
+                | { id?: string }
+                | undefined;
+              callbacksRef.current.onAssistantTurnDone(
+                respObj?.id || activeResponseIdRef.current
+              );
+              callbacksRef.current.onAgentActiveChange(null);
+            }
+          };
+
+          ws.onerror = () => {
+            if (!useFallback && !cancelled) {
+              try {
+                ws.close();
+              } catch {
+                // ignore
+              }
+              connectSocket(true);
+            } else if (!cancelled) {
+              setConnState("error");
+              setLiveCaption(
+                "Voice Live WebSocket error. Check Foundry endpoint/key."
+              );
+            }
+          };
+        };
+
+        connectSocket(false);
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setConnState("error");
+          setLiveCaption(
+            err instanceof Error
+              ? err.message
+              : "Microphone permission required for Live Voice."
+          );
+        }
+      }
+    };
+
+    initRealtimeVoice();
+
+    return () => {
+      cleanupLocal();
+    };
+  }, [flushPlaybackQueue, playPcm16Delta]);
+
+  const handleToggleMute = () => {
+    const next = !isMuted;
+    setIsMuted(next);
+    if (next) {
+      setLiveCaption("Microphone muted");
+    } else {
+      setLiveCaption("Listeningâ€¦ speak naturally (interrupt anytime)");
+    }
+  };
+
+  return (
+    <div className="w-full max-w-2xl mx-auto px-4 pb-5 pt-2 select-none animate-slide-up">
+      {/* 1. GEMINI PHONE-STYLE ITALIC LIVE CAPTION BOX */}
+      <div
+        style={{
+          backgroundColor: "var(--bg-secondary)",
+          borderColor: "var(--border-color)",
+        }}
+        className="w-full rounded-2xl border px-5 py-3.5 mb-4 flex items-center justify-between"
+      >
+        <span
+          style={{ color: "var(--text-primary)" }}
+          className="italic text-sm sm:text-base truncate"
+        >
+          {liveCaption}
+        </span>
+        <span className="ml-3 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 shrink-0">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+          LIVE
+        </span>
+      </div>
+
+      {/* 2. BOTTOM CONTROL ROW: AURORA PILL + MIC + CLOSE */}
+      <div className="flex items-center justify-center gap-4">
+        <div
+          onClick={() => {
+            if (connState === "speaking") {
+              flushPlaybackQueue();
+              setConnState("listening");
+              setLiveCaption("Interrupted â€” listeningâ€¦");
+            }
+          }}
+          style={{
+            borderColor: "var(--border-color)",
+          }}
+          className="relative w-40 sm:w-44 h-13 rounded-full bg-[#090b10] border overflow-hidden flex items-center justify-center shadow-lg cursor-pointer"
+          title="Speak anytime to interrupt the agent midway"
+        >
+          <div
+            style={{
+              height: `${Math.round(45 + audioLevel * 55)}%`,
+              opacity: isMuted ? 0.25 : 0.95,
+            }}
+            className="gemini-aurora-wave absolute inset-x-0 bottom-0 transition-all duration-100"
+          />
+          <span className="relative z-10 text-[11px] font-medium tracking-wide text-white/80">
+            {connState === "connecting"
+              ? "Connectingâ€¦"
+              : connState === "thinking"
+              ? "Thinkingâ€¦"
+              : connState === "speaking"
+              ? "Speakingâ€¦"
+              : connState === "error"
+              ? "Error"
+              : isMuted
+              ? "Muted"
+              : "Listeningâ€¦"}
+          </span>
+        </div>
+
+        {/* Mic Mute / Unmute Button */}
+        <button
+          type="button"
+          onClick={handleToggleMute}
+          style={{
+            backgroundColor: isMuted ? "#ef4444" : "var(--bg-tertiary)",
+            color: isMuted ? "#ffffff" : "var(--text-primary)",
+          }}
+          className="btn-interactive w-12 h-12 rounded-full flex items-center justify-center text-base cursor-pointer shadow-sm"
+          title={isMuted ? "Unmute microphone" : "Mute microphone"}
+        >
+          <i className={`bi ${isMuted ? "bi-mic-mute" : "bi-mic"}`} />
+        </button>
+
+        {/* Close Live Mode (X) Button */}
+        <button
+          type="button"
+          onClick={onCloseLiveMode}
+          style={{
+            backgroundColor: "var(--bg-tertiary)",
+            color: "var(--text-primary)",
+          }}
+          className="btn-interactive w-12 h-12 rounded-full flex items-center justify-center text-base hover:bg-rose-500/20 hover:text-rose-400 cursor-pointer shadow-sm"
+          title="Exit Live mode"
+        >
+          <i className="bi bi-x-lg" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+===== FILE: application-code/components/MessageBubble.tsx =====
+"use client";
+
+import React, { useState, useRef } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { AppLanguage, ChatMessage, CitationItem } from "@/lib/types";
+import { AGENTS, synthesizeSpeechAudio } from "@/lib/api";
+
+interface MessageBubbleProps {
+  message: ChatMessage;
+  isDark: boolean;
+  language?: AppLanguage;
+  onSelectSuggestion: (text: string) => void;
+}
+
+export default function MessageBubble({
+  message,
+  isDark,
+  language = "mix",
+  onSelectSuggestion,
+}: MessageBubbleProps) {
+  const [selectedCitation, setSelectedCitation] = useState<CitationItem | null>(
+    null
+  );
+  const [copied, setCopied] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isLoadingTts, setIsLoadingTts] = useState(false);
+  const [ttsError, setTtsError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  if (message.role === "user") {
+    return (
+      <div className="flex justify-end mb-6 animate-slide-up">
+        <div className="max-w-[85%] sm:max-w-[72%] rounded-3xl rounded-br-md px-5 py-3 text-sm leading-relaxed text-white bg-indigo-600 shadow-xs">
+          {message.content}
+        </div>
+      </div>
+    );
+  }
+
+  const activeAgentInfo = message.activeAgent
+    ? AGENTS[message.activeAgent]
+    : null;
+  const steps = message.agentSteps || [];
+  const citations = message.citations || [];
+  const usedAgents = steps.filter((s) => s.agentId !== "orchestrator");
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(message.content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+      /**
+       * 100% Pure Azure Speech Service Neural Text-to-Speech via /api/tts (NO window.speechSynthesis mock!)
+       */
+      const handleSpeak = async () => {
+        setTtsError(null);
+
+        if (isSpeaking && audioRef.current) {
+          audioRef.current.pause();
+          audioRef.current.currentTime = 0;
+          audioRef.current = null;
+          setIsSpeaking(false);
+          return;
+        }
+
+        setIsLoadingTts(true);
+        const res = await synthesizeSpeechAudio(message.content, language);
+        setIsLoadingTts(false);
+
+        if (res.error || !res.audioUrl) {
+          setTtsError(res.error || "Could not synthesize audio");
+          return;
+        }
+
+        const audio = new Audio(res.audioUrl);
+        audioRef.current = audio;
+        setIsSpeaking(true);
+
+        audio.onended = () => {
+          setIsSpeaking(false);
+          URL.revokeObjectURL(res.audioUrl!);
+          audioRef.current = null;
+        };
+
+        audio.onerror = () => {
+          setIsSpeaking(false);
+          URL.revokeObjectURL(res.audioUrl!);
+          audioRef.current = null;
+          setTtsError("Audio playback error");
+        };
+
+        await audio.play();
+      };
+
+      const processedContent = message.content.replace(
+        /\[(\d+)\]/g,
+        (_, num) => `[${num}](#cite-${num})`
+      );
+
+      return (
+        <div className="flex gap-3.5 mb-8 animate-slide-up">
+          {/* Assistant Icon */}
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shrink-0 mt-0.5">
+            <i
+              className={`bi ${message.isStreaming ? "bi-stars animate-spin" : "bi-stars"
+                } text-sm`}
+            />
+          </div>
+
+          <div className="flex-1 min-w-0">
+            {/* Clean single-line agent status indicator */}
+            {message.isStreaming && activeAgentInfo ? (
+              <div className="inline-flex items-center gap-2 mb-2 text-xs font-medium text-indigo-400">
+                <span
+                  style={{ backgroundColor: activeAgentInfo.color }}
+                  className="w-2 h-2 rounded-full animate-ping"
+                />
+                <span>{activeAgentInfo.name} is workingâ€¦</span>
+              </div>
+            ) : (
+              usedAgents.length > 0 && (
+                <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+                  {usedAgents.map((st) => {
+                    const ag = AGENTS[st.agentId];
+                    return (
+                      <span
+                        key={st.id}
+                        style={{
+                          backgroundColor: isDark ? ag.bgDark : ag.bgLight,
+                          color: ag.color,
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                      >
+                        <i className={`bi ${ag.icon}`} />
+                        {ag.shortName}
+                      </span>
+                    );
+                  })}
+                </div>
+              )
+            )}
+
+            {/* Clean Response Body */}
+            <div
+              style={{
+                backgroundColor: "var(--bg-secondary)",
+                borderColor: "var(--border-color)",
+              }}
+              className="rounded-3xl rounded-tl-md border px-5 py-4 text-sm leading-relaxed"
+            >
+              {message.content ? (
+                <div className="prose prose-sm max-w-none space-y-3">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      h3: ({ children }) => (
+                        <h3 className="text-base font-semibold mt-2 mb-1.5">
+                          {children}
+                        </h3>
+                      ),
+                      p: ({ children }) => (
+                        <p className="leading-relaxed mb-2.5 last:mb-0">
+                          {children}
+                        </p>
+                      ),
+                      ul: ({ children }) => (
+                        <ul className="list-disc pl-5 space-y-1 my-2">
+                          {children}
+                        </ul>
+                      ),
+                      ol: ({ children }) => (
+                        <ol className="list-decimal pl-5 space-y-1 my-2">
+                          {children}
+                        </ol>
+                      ),
+                      table: ({ children }) => (
+                        <div className="overflow-x-auto my-3 rounded-xl border border-slate-500/20">
+                          <table className="w-full text-left border-collapse text-xs">
+                            {children}
+                          </table>
+                        </div>
+                      ),
+                      th: ({ children }) => (
+                        <th
+                          style={{ backgroundColor: "var(--bg-tertiary)" }}
+                          className="px-3 py-2 font-semibold border-b border-slate-500/20"
+                        >
+                          {children}
+                        </th>
+                      ),
+                      td: ({ children }) => (
+                        <td className="px-3 py-2 border-b border-slate-500/10">
+                          {children}
+                        </td>
+                      ),
+                      a: ({ href, children }) => {
+                        if (href?.startsWith("#cite-")) {
+                          const idx = parseInt(href.replace("#cite-", ""), 10);
+                          const cite = citations.find((c) => c.index === idx);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                cite &&
+                                setSelectedCitation(
+                                  selectedCitation?.index === idx ? null : cite
+                                )
+                              }
+                              className="btn-interactive inline-flex items-center justify-center mx-0.5 px-1.5 py-0.2 rounded-md text-[11px] font-bold bg-indigo-500/15 text-indigo-500 hover:bg-indigo-500 hover:text-white cursor-pointer"
+                            >
+                              [{idx}]
+                            </button>
+                          );
+                        }
+                        return (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-indigo-500 underline"
+                          >
+                            {children}
+                          </a>
+                        );
+                      },
+                    }}
+                  >
+                    {processedContent}
+                  </ReactMarkdown>
+                </div>
+              ) : (
+                <div
+                  style={{ color: "var(--text-muted)" }}
+                  className="flex items-center gap-2 text-xs py-1"
+                >
+                  <i className="bi bi-three-dots animate-pulse text-base text-indigo-500" />
+                  <span>Thinkingâ€¦</span>
+                </div>
+              )}
+
+              {/* Citation Preview Box when a citation [1] is clicked */}
+              {selectedCitation && (
+                <div
+                  style={{
+                    backgroundColor: "var(--bg-tertiary)",
+                    borderColor: "var(--accent-primary)",
+                  }}
+                  className="mt-3.5 p-3 rounded-2xl border-l-4 animate-slide-up text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="font-semibold">
+                      [{selectedCitation.index}] {selectedCitation.title}
+                      {selectedCitation.page
+                        ? ` (Page ${selectedCitation.page})`
+                        : ""}
+                    </span>
+                    <button
+                      onClick={() => setSelectedCitation(null)}
+                      className="opacity-60 hover:opacity-100 cursor-pointer"
+                    >
+                      <i className="bi bi-x-lg" />
+                    </button>
+                  </div>
+                  <p
+                    style={{ color: "var(--text-secondary)" }}
+                    className="italic leading-relaxed"
+                  >
+                    &ldquo;{selectedCitation.snippet}&rdquo;
+                  </p>
+                </div>
+              )}
+
+              {/* Clean Sources Pills */}
+              {citations.length > 0 && (
+                <div
+                  style={{ borderColor: "var(--border-color)" }}
+                  className="mt-3.5 pt-3 border-t flex flex-wrap gap-1.5"
+                >
+                  {citations.map((cite) => {
+                    const isSelected = selectedCitation?.index === cite.index;
+                    return (
+                      <button
+                        key={cite.index}
+                        onClick={() =>
+                          setSelectedCitation(isSelected ? null : cite)
+                        }
+                        style={{
+                          backgroundColor: isSelected
+                            ? "var(--accent-Soft)"
+                            : "var(--bg-tertiary)",
+                          borderColor: isSelected
+                            ? "var(--accent-primary)"
+                            : "var(--border-color)",
+                        }}
+                        className="btn-interactive flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] max-w-xs cursor-pointer"
+                      >
+                        <span className="font-bold text-indigo-500">
+                          [{cite.index}]
+                        </span>
+                        <span className="truncate">{cite.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Simple Action Bar */}
+            {!message.isStreaming && message.content && (
+              <div
+                style={{ color: "var(--text-muted)" }}
+                className="flex items-center gap-3 mt-1.5 px-1 text-xs"
+              >
+                <button
+                  onClick={handleCopy}
+                  className="btn-interactive flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-500/10 cursor-pointer"
+                >
+                  <i
+                    className={`bi ${copied ? "bi-check2 text-emerald-500" : "bi-copy"
+                      }`}
+                  />
+                  <span>{copied ? "Copied" : "Copy"}</span>
+                </button>
+                <button
+                  onClick={handleSpeak}
+                  disabled={isLoadingTts}
+                  className="btn-interactive flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-500/10 cursor-pointer disabled:opacity-50"
+                  title="Read aloud with Azure Neural Text-to-Speech"
+                >
+                  <i
+                    className={`bi ${
+                      isLoadingTts
+                        ? "bi-hourglass-split animate-spin"
+                        : isSpeaking
+                        ? "bi-stop-circle-fill text-rose-500"
+                        : "bi-volume-up"
+                    }`}
+                  />
+                  <span>
+                    {isLoadingTts
+                      ? "Synthesizingâ€¦"
+                      : isSpeaking
+                        ? "Stop"
+                        : "Listen"}
+                  </span>
+                </button>
+                {ttsError && (
+                  <span className="text-rose-400 text-[11px]">{ttsError}</span>
+                )}
+              </div>
+            )}
+
+            {/* Follow-up Suggestion Chips */}
+            {!message.isStreaming &&
+              message.suggestions &&
+              message.suggestions.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {message.suggestions.map((sug, i) => (
+                    <button
+                      key={i}
+                      onClick={() => onSelectSuggestion(sug)}
+                      style={{
+                        backgroundColor: "var(--bg-secondary)",
+                        borderColor: "var(--border-color)",
+                        color: "var(--text-secondary)",
+                      }}
+                      className="btn-interactive px-3 py-1.5 rounded-full border text-xs hover:border-indigo-500 hover:text-indigo-500 cursor-pointer"
+                    >
+                      {sug}
+                    </button>
+                  ))}
+                </div>
+              )}
+          </div>
+        </div>
+      );
+    }
+
+===== FILE: application-code/eslint.config.mjs =====
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  // Override default ignores of eslint-config-next.
+  globalIgnores([
+    // Default ignores of eslint-config-next:
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+  ]),
+]);
+
+export default eslintConfig;
+
+===== FILE: application-code/lib/api.ts =====
+import {
+  AgentId,
+  AgentInfo,
+  AgentActivityStep,
+  AppLanguage,
+  CitationItem,
+  LanguageOption,
+  SampleQuestion,
+} from "./types";
+
+export const LANGUAGE_OPTIONS: LanguageOption[] = [
+  {
+    code: "mix",
+    shortLabel: "Mix / Auto",
+    label: "Mix / Auto-Detect",
+    speechLocale: "ms-MY",
+  },
+  {
+    code: "en-US",
+    shortLabel: "EN",
+    label: "English",
+    speechLocale: "en-US",
+  },
+  {
+    code: "ms-MY",
+    shortLabel: "BM",
+    label: "Bahasa Melayu",
+    speechLocale: "ms-MY",
+  },
+  {
+    code: "zh-CN",
+    shortLabel: "ä¸­æ–‡",
+    label: "ä¸­æ–‡ (Chinese)",
+    speechLocale: "zh-CN",
+  },
+  {
+    code: "ta-MY",
+    shortLabel: "à®¤à®®à®¿à®´à¯",
+    label: "à®¤à®®à®¿à®´à¯ (Tamil)",
+    speechLocale: "ta-IN",
+  },
+];
+
+export const AGENTS: Record<AgentId, AgentInfo> = {
+  orchestrator: {
+    id: "orchestrator",
+    name: "Foundry Orchestrator Agent",
+    shortName: "Orchestrator",
+    role: "Analyzes user intent, routes tasks to specialist agents, and synthesizes the final response.",
+    model: "gpt-5.4",
+    dataSource: "Foundry Agent Service",
+    dataIcon: "bi-cpu",
+    icon: "bi-diagram-3-fill",
+    color: "#6366f1",
+    bgLight: "rgba(99, 102, 241, 0.1)",
+    bgDark: "rgba(99, 102, 241, 0.2)",
+    borderColor: "#6366f1",
+  },
+  knowledge: {
+    id: "knowledge",
+    name: "Knowledge Base & Q&A Agent",
+    shortName: "Knowledge Q&A",
+    role: "Searches official guidelines, PDFs, and policy documents stored in Foundry IQ.",
+    model: "Luna",
+    dataSource: "Foundry IQ (Blob Storage PDFs)",
+    dataIcon: "bi-file-earmark-pdf-fill",
+    icon: "bi-book-half",
+    color: "#0ea5e9",
+    bgLight: "rgba(14, 165, 233, 0.1)",
+    bgDark: "rgba(14, 165, 233, 0.2)",
+    borderColor: "#0ea5e9",
+  },
+  advisor: {
+    id: "advisor",
+    name: "Funding & Eligibility Checker Agent",
+    shortName: "Eligibility Checker",
+    role: "Matches user profiles against structured grant tables in Azure SQL and guidelines in Foundry IQ.",
+    model: "gpt-5.4",
+    dataSource: "Azure SQL + Foundry IQ",
+    dataIcon: "bi-database-fill-check",
+    icon: "bi-award-fill",
+    color: "#10b981",
+    bgLight: "rgba(16, 185, 129, 0.1)",
+    bgDark: "rgba(16, 185, 129, 0.2)",
+    borderColor: "#10b981",
+  },
+  navigator: {
+    id: "navigator",
+    name: "Service & Agency Navigator Agent",
+    shortName: "Service Navigator",
+    role: "Guides users to the exact agency, online portal, and services across multiple indexed websites.",
+    model: "Luna",
+    dataSource: "Foundry IQ (Multiple Websites)",
+    dataIcon: "bi-globe2",
+    icon: "bi-compass-fill",
+    color: "#f59e0b",
+    bgLight: "rgba(245, 158, 11, 0.1)",
+    bgDark: "rgba(245, 158, 11, 0.2)",
+    borderColor: "#f59e0b",
+  },
+};
+
+export const SAMPLE_QUESTIONS: SampleQuestion[] = [
+  {
+    id: "sq-rag",
+    title: "Knowledge Base & Citations",
+    prompt:
+      "What are the required supporting documents and application steps for the Technology Commercialisation Fund (TCF)?",
+    category: "Foundry IQ Â· PDFs",
+    targetAgents: ["orchestrator", "knowledge"],
+    dataStoreBadge: "Foundry IQ (Blob Storage)",
+    icon: "bi-journal-richtext",
+    accentColor: "#0ea5e9",
+  },
+  {
+    id: "sq-advisor",
+    title: "Funding & Eligibility Checker",
+    prompt:
+      "We are a local tech startup registered 3 years ago with 15 employees and RM 2.4M annual revenue. Which R&D grants are we eligible for?",
+    category: "Azure SQL + Foundry IQ",
+    targetAgents: ["orchestrator", "advisor"],
+    dataStoreBadge: "Azure SQL Â· Business Rules",
+    icon: "bi-patch-check-fill",
+    accentColor: "#10b981",
+  },
+  {
+    id: "sq-navigator",
+    title: "Service & Agency Navigator",
+    prompt:
+      "Which agency and online website portal should I visit to apply for deep-tech commercialization support or register intellectual property?",
+    category: "Foundry IQ Â· Websites",
+    targetAgents: ["orchestrator", "navigator"],
+    dataStoreBadge: "Foundry IQ (Websites)",
+    icon: "bi-compass",
+    accentColor: "#f59e0b",
+  },
+  {
+    id: "sq-multi",
+    title: "Multi-Agent & Mixed Language",
+    prompt:
+      "Boleh explain sikit syarat kelayakan untuk dana startup teknologi tempatan, what documents are needed, and which agency website I need to open?",
+    category: "All 3 Agents Together",
+    targetAgents: ["orchestrator", "advisor", "knowledge", "navigator"],
+    dataStoreBadge: "Foundry IQ + Azure SQL",
+    icon: "bi-diagram-3",
+    accentColor: "#6366f1",
+  },
+];
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
+
+export interface StreamCallbacks {
+  onAgentActive: (agentId: AgentId | null) => void;
+  onStepUpdate: (steps: AgentActivityStep[]) => void;
+  onTextDelta: (delta: string) => void;
+  onCitations: (citations: CitationItem[]) => void;
+  onSuggestions: (suggestions: string[]) => void;
+  onDone: () => void;
+}
+
+/**
+ * Pure Microsoft Foundry Multi-Agent Chat Stream (NO mock simulation fallback)
+ */
+export async function streamChatResponse(
+  prompt: string,
+  sessionId: string,
+  language: AppLanguage,
+  callbacks: StreamCallbacks,
+  signal?: AbortSignal
+): Promise<void> {
+  try {
+    const res = await fetch(`${API_BASE}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: prompt,
+        session_id: sessionId,
+        language,
+      }),
+      signal,
+    });
+
+      if (!res.ok || !res.body) {
+        const errText = await res.text().catch(() => res.statusText);
+        callbacks.onTextDelta(
+          `âš ï¸ **Foundry Backend Error (${res.status}):** ${errText}`
+        );
+        callbacks.onAgentActive(null);
+        callbacks.onDone();
+        return;
+      }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        const steps: AgentActivityStep[] = [];
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n\n");
+            buffer = lines.pop() || "";
+
+            for (const chunk of lines) {
+              const line = chunk.trim();
+              if (!line.startsWith("data:")) continue;
+              const jsonStr = line.replace(/^data:\s*/, "");
+              if (jsonStr === "[DONE]") continue;
+              const evt = JSON.parse(jsonStr);
+
+              if (evt.type === "agent_active") {
+                callbacks.onAgentActive(evt.agent as AgentId);
+              } else if (evt.type === "agent_step") {
+                const idx = steps.findIndex((s) => s.id === evt.step.id);
+                if (idx >= 0) steps[idx] = evt.step;
+                else steps.push(evt.step);
+                callbacks.onStepUpdate([...steps]);
+              } else if (evt.type === "text_delta") {
+                callbacks.onTextDelta(evt.text);
+              } else if (evt.type === "citations") {
+                callbacks.onCitations(evt.items);
+              } else if (evt.type === "suggestions") {
+                callbacks.onSuggestions(evt.items);
+              }
+            }
+          }
+          callbacks.onAgentActive(null);
+          callbacks.onDone();
+        } catch (err: unknown) {
+          if (err instanceof DOMException && err.name === "AbortError") {
+            callbacks.onAgentActive(null);
+            callbacks.onDone();
+            return;
+          }
+    callbacks.onTextDelta(
+              `âš ï¸ **Network Error:** ${err instanceof Error ? err.message : "Could not reach /api/chat"
+              }`
+            );
+          callbacks.onAgentActive(null);
+          callbacks.onDone();
+        }
+      }
+
+      export interface SttResult {
+        text: string | null;
+        error?: string;
+      }
+
+      /**
+       * Pure Microsoft Foundry / Azure Speech-to-Text call via /api/stt
+       */
+      export async function transcribeAudioBlob(
+        blob: Blob,
+        language: AppLanguage
+      ): Promise<SttResult> {
+        try {
+          const formData = new FormData();
+          formData.append("file", blob, "recording.wav");
+          formData.append("language", language);
+          const res = await fetch(`${API_BASE}/api/stt`, {
+            method: "POST",
+            body: formData,
+          });
+          if (res.ok) {
+            const data = await res.json();
+            return { text: data.text || null, error: data.error };
+          }
+          return { text: null, error: `HTTP ${res.status}` };
+        } catch (err: unknown) {
+          return {
+            text: null,
+            error: err instanceof Error ? err.message : "Network error",
+          };
+        }
+      }
+
+      export interface TtsResult {
+        audioUrl: string | null;
+        error?: string;
+      }
+
+      /**
+       * Pure Azure Speech Service Neural Text-to-Speech call via /api/tts
+       */
+      export async function synthesizeSpeechAudio(
+        text: string,
+        language: AppLanguage
+      ): Promise<TtsResult> {
+        try {
+          const res = await fetch(`${API_BASE}/api/tts`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text, language }),
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            return {
+              audioUrl: null,
+              error: data.error || `TTS HTTP ${res.status}`,
+            };
+          }
+          const blob = await res.blob();
+          const audioUrl = URL.createObjectURL(blob);
+          return { audioUrl };
+        } catch (err: unknown) {
+          return {
+            audioUrl: null,
+            error: err instanceof Error ? err.message : "TTS Network error",
+          };
+        }
+      }
+
+===== FILE: application-code/lib/types.ts =====
+export type AgentId = "orchestrator" | "knowledge" | "advisor" | "navigator";
+
+export type AppLanguage = "mix" | "en-US" | "ms-MY" | "zh-CN" | "ta-MY";
+
+export interface LanguageOption {
+  code: AppLanguage;
+  shortLabel: string;
+  label: string;
+  speechLocale: string;
+}
+
+export interface AgentInfo {
+  id: AgentId;
+  name: string;
+  shortName: string;
+  role: string;
+  model: string;
+  dataSource: string;
+  dataIcon: string;
+  icon: string;
+  color: string;
+  bgLight: string;
+  bgDark: string;
+  borderColor: string;
+}
+
+export interface AgentActivityStep {
+  id: string;
+  agentId: AgentId;
+  action: string;
+  dataSource?: string;
+  detail?: string;
+  status: "working" | "done";
+  durationMs?: number;
+}
+
+export interface CitationItem {
+  index: number;
+  title: string;
+  docType: "pdf" | "portal" | "sql";
+  sourceLabel: string;
+  page?: number;
+  url?: string;
+  snippet: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  timestamp: string;
+  activeAgent?: AgentId | null;
+  agentSteps?: AgentActivityStep[];
+  citations?: CitationItem[];
+  suggestions?: string[];
+  isStreaming?: boolean;
+}
+
+export interface SampleQuestion {
+  id: string;
+  title: string;
+  prompt: string;
+  category: string;
+  targetAgents: AgentId[];
+  dataStoreBadge: string;
+  icon: string;
+  accentColor: string;
+}
+
+===== FILE: application-code/next.config.ts =====
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  /* config options here */
+  experimental: {
+    agentFeedback: true,
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;
+
+===== FILE: application-code/package.json =====
+{
+  "name": "frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "@ant-design/icons": "^6.3.4",
+    "@ant-design/nextjs-registry": "^1.3.0",
+    "antd": "^6.7.2",
+    "bootstrap": "^5.3.9",
+    "bootstrap-icons": "^1.13.2",
+    "lucide-react": "^1.83.0",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}
+
+===== FILE: application-code/tsconfig.json =====
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "allowJs": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "incremental": true,
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": ["./*"]
+    }
+  },
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    "**/*.mts"
+  ],
+  "exclude": ["node_modules"]
+}
+
+===== FILE: test_questions.md =====
+# Foundry Agent Showcase â€” Demo & Test Questions Playbook
+
+Use these questions during testing and live customer presentations to demonstrate **Single-Agent RAG with Citations**, **Multi-Agent Team Discussion (2 & 3 Agents Collaborating)**, and **Multilingual / Mixed-Language (`EN`, `BM`, `Mix`, `ä¸­æ–‡`, `à®¤à®®à®¿à®´à¯`)** capabilities.
+
+---
+
+## A. Single-Agent Questions (Testing Each Specialist Individually)
+
+### 1. Testing `knowledge-qna-agent` (Foundry IQ PDFs + Citations)
+
+#### Question 1 â€” Mandatory Documents & Grant Disbursement Tranches
+```text
+What are the 5 mandatory supporting documents required to apply for the Technology Commercialisation Fund (TCF), and how is the grant disbursed?
+```
+- **Agents Triggered:** `Orchestrator` â†’ `Knowledge Q&A`
+- **Expected Grounded Answer:**
+  - Lists the **5 mandatory PDF attachments** from `1_Technology_Commercialisation_Fund_TCF_Guidelines_2026.pdf`:
+    1. Certified SSM incorporation documents (Form 9 / Section 17, Section 14, Shareholder Register showing â‰¥ 51% local equity)
+    2. Audited Financial Statements for the latest 2 consecutive financial years
+    3. Technical Validation & TRL-6 Proof Report
+    4. Five-Year Commercialisation & Market Roadmap
+    5. Intellectual Property (IP) Ownership Declaration (MyIPO receipt / license agreement)
+  - Lists the **3 disbursement tranches:** **40%** upon signing agreement, **40%** at Mid-Term Pilot Milestone (Month 12), and **20%** upon Final Commercialisation & Audit Report completion, with clickable `[1]` citation pills.
+
+#### Question 2 â€” Appeal Rules & Quarterly Progress Reports
+```text
+If our grant application is rejected, what is the appeal deadline and procedure? Also, when are quarterly progress reports due?
+```
+- **Agents Triggered:** `Orchestrator` â†’ `Knowledge Q&A`
+- **Expected Grounded Answer:**
+  - Rejected applicants may submit an official appeal within **30 calendar days** from notification by uploading a *Revised Technical Justification Form* in the eDana / IFIS portal (`2_Applied_Innovation_and_RD_Grant_Manual_2026.pdf`).
+  - Active grant recipients must submit Quarterly Technical & Financial Progress Reports by the **10th day of the new quarter** (missing 2 consecutive reports triggers automatic disbursement suspension).
+
+---
+
+### 2. Testing `eligibility-checker-agent` (Structured Business Rules)
+
+#### Question 3 â€” Startup Profile vs. Eligibility Rules
+```text
+We are a Malaysian AI startup incorporated 8 months ago with 3 full-time employees, 70% local equity, RM 400,000 annual revenue, and a TRL-3 proof-of-concept. Which grant are we eligible for, and why don't we qualify for TCF-2026?
+```
+- **Agents Triggered:** `Orchestrator` â†’ `Eligibility Checker`
+- **Expected Grounded Answer:**
+  - **Eligible For:** **`START-2026` (Early-Stage Startup Catalyst Grant â€” up to RM 500,000, 100% grant with zero matching required)** because company age is between 0.5 and 3.0 years, local equity â‰¥ 51%, revenue â‰¤ RM 5M, employees â‰¥ 2, and TRL â‰¥ 3 (`4_Grant_Catalogue_and_Eligibility_Business_Rules_2026.pdf`).
+  - **Not Eligible For `TCF-2026`:** Fails Company Age (requires â‰¥ 2.0 years), Minimum Employees (requires â‰¥ 10), Minimum Annual Revenue (requires â‰¥ RM 500,000), and TRL Level (requires â‰¥ TRL-6).
+
+---
+
+### 3. Testing `service-navigator-agent` (Agency Websites & Portals)
+
+#### Question 4 â€” Finding the Right Agency & Website Portal
+```text
+Which agency and official website should we visit if we want to test an autonomous drone prototype in a regulatory sandbox versus applying for semiconductor R&D lab testing?
+```
+- **Agents Triggered:** `Orchestrator` â†’ `Service Navigator`
+- **Expected Grounded Answer:**
+  - **Autonomous Drone / Regulatory Sandbox Testing:** **MRANTI (`https://www.mranti.my`)** â€” manages the National Technology & Innovation Sandbox (NTIS), drone testing zones, and living labs (`5_Agency_Service_Directory_and_Portal_Navigator_2026.pdf`).
+  - **Semiconductor R&D Lab Testing & TRL Certification:** **MIMOS Berhad (`https://www.mimos.my`)** â€” National Applied R&D Centre providing semiconductor/microelectronics lab testing and `DEEP-2026` research partnerships.
+
+---
+
+## B. Multi-Agent Team Discussion Questions (2 & 3 Agents Collaborating)
+
+These questions showcase the **Iterative Multi-Agent Orchestration Loop**, where the audience watches the **Orchestrator** consult multiple specialist agents across rounds in the right-side **Multi-Agent Live View**.
+
+### 4. Two-Agent Collaboration (`Eligibility Checker` â†’ `Knowledge Q&A`)
+
+#### Question 5 â€” Eligibility Check + Non-Eligible Budget Rules
+```text
+Our robotics SME has been operating for 3 years with 14 employees, 65% Malaysian equity, RM 4.2M revenue, and a TRL-6 prototype. First check which grants we qualify for and their maximum funding amounts, and then list the exact non-eligible expenses we must avoid in our budget proposal.
+```
+- **What Happens in Multi-Agent Live View:**
+  1. **Round 1 (`Orchestrator` â†’ `Eligibility Checker`):** Evaluates the 3-year robotics SME profile â†’ confirms eligibility for **`TCF-2026` (up to RM 3.5M)** and **`AIF-2026` (up to RM 1.5M)**.
+  2. **Round 2 (`Orchestrator` â†’ `Knowledge Q&A`):** Asks `knowledge-qna-agent` for the non-eligible expense rules â†’ retrieves Section 3 of `1_Technology_Commercialisation_Fund_TCF_Guidelines_2026.pdf` (land/buildings/office renovations, routine administrative overheads/utilities/vehicles, loan repayments, and directors' bonuses).
+  3. **Final Synthesis (`Orchestrator`):** Combines both specialist outputs into one complete answer with citations.
+
+---
+
+### 5. All Three Specialist Agents Collaborating (`Eligibility Checker` â†’ `Knowledge Q&A` â†’ `Service Navigator`)
+
+#### Question 6 â€” Full End-to-End Assessment (Eligibility + Documents/SLA + Agency Portal)
+```text
+We are a 4-year-old Malaysian semiconductor company (60% local equity, 25 staff, TRL-5) partnering with Universiti Malaya. Check which RM 5 million grant we qualify for, tell us the mandatory documents and evaluation SLA timeline, and provide the exact agency and online portal URL where we submit the application.
+```
+- **What Happens in Multi-Agent Live View:**
+  1. **Round 1 (`Eligibility Checker`):** Matches **`DEEP-2026` (National Deep-Tech Consortium Grant â€” up to RM 5,000,000, up to 36 months)** since company age â‰¥ 3 years, local equity â‰¥ 60%, and includes a local university co-research partner.
+  2. **Round 2 (`Knowledge Q&A`):** Retrieves the mandatory supporting documents and the **14 working days screening + 21 working days Technical Pitch Panel SLA**.
+  3. **Round 3 (`Service Navigator`):** Identifies **MIMOS & Strategic R&D Division** and the central online portal **eDana / IFIS (`https://edana.mosti.gov.my`, Status: OPERATIONAL)**.
+
+---
+
+## C. Multilingual & Mixed-Language ("Manglish") Questions
+
+### 6. Mixed Bahasa Melayu + English (Code-Switching)
+
+#### Question 7 â€” Mixed BM/EN Multi-Agent Query
+```text
+Hi, syarikat startup AI saya baru daftar SSM 1.5 tahun lepas, ada 6 pekerja tempatan dan prototype tahap TRL-4. Boleh check geran apa yang kami layak, berapa percent matching grant, and which online portal we need to login to apply?
+```
+- **Agents Triggered:** `Orchestrator` â†’ `Eligibility Checker` â†’ `Service Navigator`
+- **Expected Grounded Answer:** Confirms eligibility for **`AIF-2026` (Applied Innovation Fund â€” up to RM 1.5M, 90% grant coverage for startups < 3 years old)** and **`START-2026` (up to RM 500k, 100% grant)**, and directs them to **`https://edana.mosti.gov.my`** and **`https://www.cradle.com.my`**.
+
+---
+
+### 7. Pure Bahasa Melayu (Great for Mic Speech-to-Text or Live Voice)
+
+#### Question 8 â€” Bahasa Melayu FAQ & Multiple Grant Rule
+```text
+Apakah syarat kelayakan utama untuk memohon dana pengkomersialan teknologi, dan bolehkah syarikat kami memohon dua geran berbeza pada masa yang sama?
+```
+- **Agents Triggered:** `Orchestrator` â†’ `Knowledge Q&A`
+- **Expected Grounded Answer:** Explains the SSM registration, â‰¥ 51% local equity, and â‰¤ RM 50M annual revenue rules, and confirms from `3_Digital_Service_Delivery_and_FAQ_Handbook_2026.pdf` (Soalan S4) that a company **can apply for up to two (2) different grant programmes simultaneously** provided there is no overlapping project scope or double funding.
+
+---
+
+### 8. Chinese (`ä¸­æ–‡`) & Tamil (`à®¤à®®à®¿à®´à¯`) Questions
+
+#### Question 9 â€” Chinese (`ä¸­æ–‡`)
+```text
+æˆ‘ä»¬æ˜¯ä¸€å®¶æˆç«‹3å¹´çš„é©¬æ¥è¥¿äºšæœ¬åœ°ç§‘æŠ€å…¬å¸ï¼Œæ‹¥æœ‰12åå‘˜å·¥å’ŒTRL-6åŽŸåž‹ã€‚è¯·é—®æˆ‘ä»¬å¯ä»¥ç”³è¯·æœ€é«˜å¤šå°‘é‡‘é¢çš„å•†ä¸šåŒ–åŸºé‡‘ï¼ˆTCFï¼‰ï¼Ÿéœ€è¦æäº¤å“ªäº›æ–‡ä»¶ï¼Ÿ
+```
+- **Agents Triggered:** `Orchestrator` â†’ `Eligibility Checker` â†’ `Knowledge Q&A`
+
+#### Question 10 â€” Tamil (`à®¤à®®à®¿à®´à¯`)
+```text
+à®Žà®™à¯à®•à®³à¯ à®¤à¯Šà®´à®¿à®²à¯à®¨à¯à®Ÿà¯à®ª à®¨à®¿à®±à¯à®µà®©à®¤à¯à®¤à®¿à®±à¯à®•à¯ TCF à®¨à®¿à®¤à®¿à®•à¯à®•à¯ à®µà®¿à®£à¯à®£à®ªà¯à®ªà®¿à®•à¯à®• à®Žà®©à¯à®©à¯†à®©à¯à®© à®†à®µà®£à®™à¯à®•à®³à¯ à®¤à¯‡à®µà¯ˆ à®®à®±à¯à®±à¯à®®à¯ à®Žà®¨à¯à®¤ à®‡à®£à¯ˆà®¯à®¤à®³à®¤à¯à®¤à®¿à®²à¯ à®µà®¿à®£à¯à®£à®ªà¯à®ªà®¿à®•à¯à®• à®µà¯‡à®£à¯à®Ÿà¯à®®à¯?
+```
+- **Agents Triggered:** `Orchestrator` â†’ `Knowledge Q&A` â†’ `Service Navigator`
+
