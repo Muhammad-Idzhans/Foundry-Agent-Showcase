@@ -13,43 +13,77 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read #This is required for actions/checkout
+      contents: read # This is required for actions/checkout
+
+    defaults:
+      run:
+        working-directory: ./application-code
 
     steps:
       - uses: actions/checkout@v4
 
       - name: Set up Node.js version
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: '24.x'
+          cache: 'npm'
+          cache-dependency-path: application-code/package-lock.json
 
-      - name: npm install, build, and test
+      - name: Install dependencies and build Next.js standalone app
         run: |
-          npm install
-          npm run build --if-present
-          npm run test --if-present
+          npm ci --include=optional
+          npm run build
+
+          # Locate the standalone directory containing server.js
+          if [ -f ".next/standalone/server.js" ]; then
+            STANDALONE_DIR=".next/standalone"
+          elif [ -f ".next/standalone/application-code/server.js" ]; then
+            STANDALONE_DIR=".next/standalone/application-code"
+          else
+            echo "Error: Could not find standalone server.js"
+            exit 1
+          fi
+
+          # Copy static assets and public folder into standalone build
+          mkdir -p "$STANDALONE_DIR/.next"
+          cp -r .next/static "$STANDALONE_DIR/.next/static"
+          if [ -d "public" ]; then
+            cp -r public "$STANDALONE_DIR/public"
+          fi
+
+          # Ensure package.json start script runs standalone server.js on Azure App Service
+          node -e '
+            const fs = require("fs");
+            const pkgPath = process.argv[1] + "/package.json";
+            const pkg = fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, "utf8")) : { name: "frontend", version: "0.1.0" };
+            pkg.scripts = { ...(pkg.scripts || {}), start: "node server.js" };
+            fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2));
+          ' "$STANDALONE_DIR"
+
+          # Package standalone build into release.zip (preserves hidden .next folder and speeds up deployment)
+          (cd "$STANDALONE_DIR" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: node-app
-          path: .
+          path: ${{ github.workspace }}/release.zip
 
   deploy:
     runs-on: ubuntu-latest
     needs: build
-    
+
     steps:
       - name: Download artifact from build job
         uses: actions/download-artifact@v4
         with:
           name: node-app
-      
+
       - name: 'Deploy to Azure Web App'
         id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
         with:
           app-name: 'foundry-agent-showcase'
           slot-name: 'Production'
-          package: .
+          package: release.zip
           publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_B8D90D0326EC442CA7A3DE340DA094A2 }}
