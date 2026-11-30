@@ -3,6 +3,7 @@ import {
   AgentInfo,
   AgentActivityStep,
   AppLanguage,
+  ChatHistoryTurn,
   CitationItem,
   LanguageOption,
   SampleQuestion,
@@ -166,7 +167,8 @@ export async function streamChatResponse(
   sessionId: string,
   language: AppLanguage,
   callbacks: StreamCallbacks,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  history: ChatHistoryTurn[] = []
 ): Promise<void> {
   try {
     const res = await fetch(`${API_BASE}/api/chat`, {
@@ -176,6 +178,7 @@ export async function streamChatResponse(
         message: prompt,
         session_id: sessionId,
         language,
+        history,
       }),
       signal,
     });

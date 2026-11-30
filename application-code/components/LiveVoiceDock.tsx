@@ -5,11 +5,13 @@ import {
   AgentActivityStep,
   AgentId,
   AppLanguage,
+  ChatMessage,
   CitationItem,
 } from "@/lib/types";
 
 interface LiveVoiceDockProps {
   language: AppLanguage;
+  history?: ChatMessage[];
   onUserSpeechCommitted: (itemId: string, transcript: string) => void;
   onAssistantTranscriptDelta: (responseId: string, delta: string) => void;
   onAssistantCitations: (responseId: string, citations: CitationItem[]) => void;
@@ -66,6 +68,7 @@ function base64Pcm16ToFloat32(base64: string): Float32Array {
 
 export default function LiveVoiceDock({
   language,
+  history = [],
   onUserSpeechCommitted,
   onAssistantTranscriptDelta,
   onAssistantCitations,
@@ -91,6 +94,7 @@ export default function LiveVoiceDock({
   const nextPlayTimeRef = useRef<number>(0);
   const isMutedRef = useRef<boolean>(false);
   const languageRef = useRef<AppLanguage>(language);
+  const historyRef = useRef<ChatMessage[]>(history);
   const stepsRef = useRef<AgentActivityStep[]>([]);
   const seenUserItemsRef = useRef<Set<string>>(new Set());
   const pendingCitationsRef = useRef<CitationItem[]>([]);
@@ -124,6 +128,10 @@ export default function LiveVoiceDock({
   useEffect(() => {
     languageRef.current = language;
   }, [language]);
+
+  useEffect(() => {
+    historyRef.current = history;
+  }, [history]);
 
   const flushPlaybackQueue = useCallback(() => {
     for (const src of activeSourcesRef.current) {
@@ -292,11 +300,23 @@ export default function LiveVoiceDock({
                 ? "Always converse in English."
                 : "Match the user's spoken language naturally (Bahasa Melayu, English, Chinese, Tamil, or mixed language).";
 
+            const priorTurnsText = (historyRef.current || [])
+              .filter((m) => m.content.trim().length > 0 && !m.isStreaming)
+              .slice(-10)
+              .map(
+                (m) =>
+                  `${m.role === "user" ? "User" : "Assistant"}: ${m.content}`
+              )
+              .join("\n");
+            const historyContext = priorTurnsText
+              ? `\n\nPrevious conversation history in this session:\n${priorTurnsText}`
+              : "";
+
             const sessionUpdate = {
               type: "session.update",
               session: {
                 modalities: ["text", "audio"],
-                instructions: `${cfg.instructions}\nLanguage preference: ${langHint}`,
+                instructions: `${cfg.instructions}\nLanguage preference: ${langHint}${historyContext}`,
                 voice: useFallback
                   ? "alloy"
                   : {

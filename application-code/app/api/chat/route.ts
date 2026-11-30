@@ -282,10 +282,48 @@ async function getFoundryAuthHeaders(): Promise<Record<string, string>> {
     };
   }
 
+  interface ChatHistoryTurn {
+    role: "user" | "assistant";
+    content: string;
+  }
+
+  // Server-side per-session conversation memory (isolated by session_id)
+  const sessionHistoryStore = new Map<string, ChatHistoryTurn[]>();
+
   export async function POST(req: NextRequest) {
     const body = await req.json();
     const userMessage: string = body.message || "";
+    const sessionId: string = body.session_id || "session-default";
     const language: string = body.language || "mix";
+    const clientHistory: ChatHistoryTurn[] | null = Array.isArray(body.history)
+      ? body.history
+          .filter(
+            (m: { role?: string; content?: string }) =>
+              (m.role === "user" || m.role === "assistant") &&
+              typeof m.content === "string" &&
+              m.content.trim().length > 0
+          )
+          .map((m: { role: "user" | "assistant"; content: string }) => ({
+            role: m.role,
+            content: m.content.trim(),
+          }))
+      : null;
+
+    const priorTurns: ChatHistoryTurn[] = (
+      clientHistory ??
+      sessionHistoryStore.get(sessionId) ??
+      []
+    ).slice(-12);
+
+    const formattedChatHistory =
+      priorTurns.length === 0
+        ? "No previous messages in this chat session."
+        : priorTurns
+            .map(
+              (m, idx) =>
+                `[${idx + 1}] ${m.role === "user" ? "User" : "Assistant"}: ${m.content}`
+            )
+            .join("\n\n");
 
     const orchestratorRef = parseAgentEnv(
       process.env.AGENT_ORCHESTRATOR,
@@ -383,17 +421,20 @@ Available Specialist Agents:
 - "advisor" (${advisorRef.name}): Funding/grant eligibility checks, business rules, company profile matching, grant amounts.
 - "navigator" (${navigatorRef.name}): Agency directory, online portals, websites, service navigation.
 
-User's Message: "${userMessage}"
+Previous Conversation History (Session ID: ${sessionId}):
+${formattedChatHistory}
+
+Current User's Message: "${userMessage}"
 Language Requirement for Final Answer: ${langHint}
 
-Team Discussion Transcript So Far:
+Team Discussion Transcript So Far (for current message):
 ${discussionHistory}
 
 Decide your next step and respond ONLY with valid JSON in one of these two formats:
-1) If you need to consult a specialist agent (or ask a previous specialist agent a deeper follow-up question based on what was discovered):
+1) If you need to consult a specialist agent (or ask a previous specialist agent a deeper follow-up question based on what was discovered; include any relevant details from Previous Conversation History in questionForAgent):
 {"action": "delegate", "target": "knowledge" | "advisor" | "navigator", "thought": "Brief 1-sentence reason why consulting this agent next", "questionForAgent": "Specific question and context for that specialist agent"}
 
-2) If the user message is a simple greeting/chitchat OR you have gathered sufficient specialist findings to give a complete answer:
+2) If the user message is a simple greeting/chitchat, asks about earlier conversation history, OR you have gathered sufficient specialist findings to give a complete answer:
 {"action": "final", "thought": "All required specialist insights gathered", "finalAnswer": "Your complete, well-formatted Markdown response to the user"}`;
 
     const orchRes = await callFoundryAgent(
@@ -461,9 +502,14 @@ Decide your next step and respond ONLY with valid JSON in one of these two forma
           .join("\n")}`
         : "";
 
+    const sessionHistoryBlock =
+      priorTurns.length > 0
+        ? `\n\nPrevious Conversation History in this Session:\n${formattedChatHistory}`
+        : "";
+
     const specRes = await callFoundryAgent(
       targetSpec.ref,
-      `User Original Request: "${userMessage}"\nOrchestrator's Specific Question for You: "${subQuestion}"${priorContext}\n\n[Language Instruction: ${langHint}]`
+      `User Original Request: "${userMessage}"\nOrchestrator's Specific Question for You: "${subQuestion}"${sessionHistoryBlock}${priorContext}\n\n[Language Instruction: ${langHint}]`
     );
 
       specRes.citations.forEach((c) => {
@@ -499,7 +545,10 @@ Decide your next step and respond ONLY with valid JSON in one of these two forma
       if (!finalAnswer && teamTranscript.length > 0) {
         sendEvent({ type: "agent_active", agent: "orchestrator" });
           const synthPrompt = `Synthesize the following multi-agent team discussion into one clear, complete response for the user.
-User Message: "${userMessage}"
+Previous Conversation History:
+${formattedChatHistory}
+
+Current User Message: "${userMessage}"
 Language Requirement: ${ langHint }
 
 Team Findings:
@@ -512,6 +561,16 @@ ${teamTranscript
 
         const synthRes = await callFoundryAgent(orchestratorRef, synthPrompt);
         finalAnswer = synthRes.text;
+      }
+
+      // Persist updated conversation history for this session_id
+      if (userMessage.trim() && finalAnswer.trim()) {
+        const updatedSessionTurns: ChatHistoryTurn[] = [
+          ...priorTurns,
+          { role: "user" as const, content: userMessage.trim() },
+          { role: "assistant" as const, content: finalAnswer.trim() },
+        ].slice(-20);
+        sessionHistoryStore.set(sessionId, updatedSessionTurns);
       }
 
       // Stream the final answer smoothly to the UI

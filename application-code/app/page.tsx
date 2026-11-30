@@ -24,7 +24,7 @@ export default function HomePage() {
   const [liveVoiceOpen, setLiveVoiceOpen] = useState<boolean>(false);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [sessionId, setSessionId] = useState<string>("session-1");
+  const [sessionId, setSessionId] = useState<string>(() => `session-${Date.now()}`);
   const [input, setInput] = useState<string>("");
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [activeAgent, setActiveAgent] = useState<AgentId | null>(null);
@@ -162,6 +162,14 @@ export default function HomePage() {
       isStreaming: true,
     };
 
+    const historyForRequest = messages
+      .filter((m) => m.content.trim().length > 0 && !m.isStreaming)
+      .slice(-12)
+      .map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+
     setMessages((prev) => [...prev, userMsg, initialAiMsg]);
     setIsStreaming(true);
     setActiveAgent("orchestrator");
@@ -226,7 +234,8 @@ export default function HomePage() {
           );
         },
       },
-      controller.signal
+      controller.signal,
+      historyForRequest
     );
   };
 
@@ -403,6 +412,7 @@ export default function HomePage() {
             {liveVoiceOpen ? (
               <LiveVoiceDock
                 language={language}
+                history={messages}
                 onUserSpeechCommitted={handleLiveUserSpeech}
                 onAssistantTranscriptDelta={handleLiveAssistantDelta}
                 onAssistantCitations={handleLiveAssistantCitations}
